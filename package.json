@@ -1,6 +1,6 @@
 {
   "name": "tossy",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Tossy — envoie tes fichiers d un appareil à l autre, en local ou à distance",
   "main": "server/index.js",
   "scripts": {

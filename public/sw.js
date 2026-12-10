@@ -1,11 +1,18 @@
 // Service worker de Tossy : rend l'appli installable, la charge vite,
 // et reçoit les fichiers envoyés depuis le menu « Partager » d'Android.
-const CACHE = 'tossy-v3';
-const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/rtc.js', '/idb.js', '/vendor/qrcode.js',
-  '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-64.png'];
+// La version arrive dans l'adresse du script (/sw.js?v=…), la même que celle des fichiers /v/<version>/….
+const VERSION = new URL(location.href).searchParams.get('v') || 'dev';
+const CACHE = `tossy-${VERSION}`;
+const ASSETS = ['styles.css', 'app.js', 'rtc.js', 'idb.js', 'vendor/qrcode.js'].map((f) => `/v/${VERSION}/${f}`);
+const SHELL = ['/', ...ASSETS, '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-64.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => (VERSION === 'dev' ? null : c.addAll(SHELL)))
+      .catch(() => { /* hors ligne pendant l'installation : le cache se remplira à l'usage */ })
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -26,17 +33,30 @@ self.addEventListener('fetch', (e) => {
   }
   if (e.request.method !== 'GET' || url.pathname.startsWith('/api/') || url.pathname === '/ws') return;
 
-  // Réseau d'abord (pour avoir toujours la dernière version), cache en secours.
+  // Fichiers versionnés : leur contenu ne change jamais, le cache suffit.
+  if (url.pathname.startsWith('/v/')) {
+    e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
+      if (res.ok && url.pathname.startsWith(`/v/${VERSION}/`)) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy));
+      }
+      return res;
+    })));
+    return;
+  }
+
+  // Le reste (la page, les icônes…) : réseau d'abord pour avoir la dernière version, cache en secours.
+  const isPage = e.request.mode === 'navigate';
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        if (res.ok && SHELL.includes(url.pathname)) {
+        if (res.ok && (isPage ? url.pathname === '/' && !url.search : SHELL.includes(url.pathname))) {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
+          caches.open(CACHE).then((c) => c.put(isPage ? '/' : e.request, copy));
         }
         return res;
       })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('/'))),
+      .catch(() => caches.match(isPage ? '/' : e.request, { ignoreSearch: true }).then((r) => r || caches.match('/'))),
   );
 });
 

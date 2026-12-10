@@ -283,10 +283,55 @@ function iceServers() {
   return list;
 }
 
+// Les fichiers de l'appli sont servis sous /v/<version>/… : la version est l'empreinte de leur contenu.
+// Un cache (navigateur, Cloudflare…) peut donc les garder indéfiniment, et la page (jamais mise en cache)
+// pointe toujours vers la bonne version : plus de mélange entre une page neuve et un ancien script.
+let buildCache = { at: 0, id: '' };
+function currentBuild() {
+  if (Date.now() - buildCache.at < 2000) return buildCache.id;
+  const h = crypto.createHash('sha1');
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const f = path.join(dir, e.name);
+      if (e.isDirectory()) walk(f);
+      else { h.update(path.relative(PUBLIC_DIR, f)); h.update(fs.readFileSync(f)); }
+    }
+  };
+  walk(PUBLIC_DIR);
+  for (const f of Object.values(STATIC_ALIASES)) { try { h.update(fs.readFileSync(f)); } catch { /* absent */ } }
+  buildCache = { at: Date.now(), id: h.digest('hex').slice(0, 10) };
+  return buildCache.id;
+}
+
+const VERSIONED = /^\/v\/([a-f0-9]{10})(\/.+)$/;
+const COMMON_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+
+async function serveIndex(req, res) {
+  const build = currentBuild();
+  const html = (await fsp.readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8'))
+    .replace(/(href|src)="\/(styles\.css|app\.js|vendor\/qrcode\.js)"/g, `$1="/v/${build}/$2"`)
+    .replace('<head>', `<head>\n  <meta name="tossy-build" content="${build}">`);
+  const body = Buffer.from(html);
+  res.writeHead(200, {
+    ...COMMON_HEADERS,
+    'Content-Type': MIME['.html'],
+    'Content-Length': body.length,
+    'Cache-Control': 'no-store',
+  });
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
 async function serveStatic(req, res, pathname) {
+  if (pathname === '/' || pathname === '/index.html') return serveIndex(req, res);
+  let cache = 'no-cache';
+  const v = pathname.match(VERSIONED);
+  if (v) {
+    pathname = v[2];
+    // Version actuelle : gardée en cache pour toujours. Ancienne version demandée : servie, mais sans cache.
+    cache = v[1] === currentBuild() ? 'public, max-age=31536000, immutable' : 'no-store';
+  }
   let file = STATIC_ALIASES[pathname];
   if (!file) {
-    if (pathname === '/') pathname = '/index.html';
     file = path.normalize(path.join(PUBLIC_DIR, decodeURIComponent(pathname)));
     if (!file.startsWith(PUBLIC_DIR + path.sep)) return json(res, 403, { error: 'forbidden' });
   }
@@ -294,11 +339,10 @@ async function serveStatic(req, res, pathname) {
     const st = await fsp.stat(file);
     if (!st.isFile()) throw new Error('not a file');
     res.writeHead(200, {
+      ...COMMON_HEADERS,
       'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
       'Content-Length': st.size,
-      'Cache-Control': 'no-cache',
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'no-referrer',
+      'Cache-Control': cache,
       ...(pathname === '/sw.js' ? { 'Service-Worker-Allowed': '/' } : {}),
     });
     if (req.method === 'HEAD') return res.end();

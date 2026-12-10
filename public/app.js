@@ -914,7 +914,7 @@ $('#installBtn').addEventListener('click', async () => {
 });
 
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('SW', e));
+  navigator.serviceWorker.register(`/sw.js?v=${document.querySelector('meta[name="tossy-build"]')?.content || 'dev'}`).catch((e) => console.warn('SW', e));
 }
 
 // ================================================================ en-tête
