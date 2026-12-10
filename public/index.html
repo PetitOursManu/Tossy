@@ -5,60 +5,113 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Tossy</title>
   <meta name="description" content="Envoie tes fichiers d'un appareil à l'autre, en local ou à distance.">
-  <meta name="theme-color" content="#ff5a4e">
+  <meta name="theme-color" content="#FFF6F1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1A1015" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/favicon-64.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-180.png">
   <link rel="stylesheet" href="/styles.css">
   <script src="/vendor/qrcode.js" defer></script>
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <img src="/icons/icon.svg" alt="" width="32" height="32">
-      <span>Tossy</span>
+  <div class="glow" aria-hidden="true"><i></i><i></i></div>
+
+  <!-- ================= Connexion ================= -->
+  <main id="authView" class="auth" hidden>
+    <div class="auth-brand">
+      <img class="auth-logo" src="/icons/icon-192.png" alt="" width="84" height="84">
+      <h1>Tossy</h1>
+      <p>Tes fichiers, d'un appareil à l'autre.</p>
     </div>
-    <div class="top-actions">
-      <button id="installBtn" class="btn ghost small" hidden>Installer</button>
-      <button id="meBtn" class="me" title="Cet appareil">
-        <span id="statusDot" class="dot"></span>
-        <span id="meName"></span>
-      </button>
-      <button id="settingsBtn" class="icon-btn" aria-label="Réglages"></button>
+
+    <form id="authForm" class="card auth-card" novalidate>
+      <h2 id="authTitle">Connexion</h2>
+      <p id="authIntro" class="muted small" hidden></p>
+
+      <label class="field" data-for="setup">
+        <span>Code de configuration</span>
+        <input id="setupCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX">
+      </label>
+      <label class="field" data-for="link">
+        <span>Code d'appareil</span>
+        <input id="linkCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="ABC123" class="code-input">
+      </label>
+      <label class="field" data-for="login setup register">
+        <span>Identifiant</span>
+        <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ton identifiant">
+      </label>
+      <label class="field" data-for="login setup register">
+        <span>Mot de passe</span>
+        <span class="pw">
+          <input id="password" type="password" autocomplete="current-password" placeholder="au moins 8 caractères">
+          <button type="button" class="pw-toggle" id="pwToggle">Afficher</button>
+        </span>
+      </label>
+
+      <p class="error" id="authError" role="alert"></p>
+      <button class="btn primary block" id="authSubmit">Se connecter</button>
+      <button type="button" class="link-btn" id="authBack" hidden>← Retour à la connexion</button>
+    </form>
+
+    <div id="authAlt">
+      <div class="or"><span>ou</span></div>
+      <section class="card soft-card">
+        <button type="button" class="btn soft block" id="useLinkBtn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3M21 14v.01M14 21h7v-4"/></svg>
+          Utiliser un code d'appareil
+        </button>
+        <p class="muted small center">Sur un appareil déjà connecté, ouvre <b>Ajouter un appareil</b> et scanne le QR code — pas besoin de mot de passe.</p>
+      </section>
+      <p class="muted small center foot">Pas de compte&nbsp;? Demande un lien d'invitation à la personne qui gère ce Tossy.</p>
     </div>
-  </header>
-
-  <div id="banner" class="banner" hidden></div>
-
-  <main>
-    <section id="onboarding" class="onboarding" hidden>
-      <div class="hero-art" aria-hidden="true"></div>
-      <h1>Jumelle ton premier appareil</h1>
-      <p>Ouvre Tossy sur ton autre appareil (téléphone, PC du boulot…), puis scanne le QR code ou tape le code. C'est à faire une seule fois.</p>
-      <div class="row">
-        <button class="btn primary" data-pair="show">Afficher un code</button>
-        <button class="btn" data-pair="enter">J'ai un code</button>
-      </div>
-    </section>
-
-    <section id="devicesSection" hidden>
-      <div class="section-head">
-        <h2>Mes appareils</h2>
-        <button class="btn ghost small" data-pair="show">+ Ajouter</button>
-      </div>
-      <div id="devices" class="devices"></div>
-      <p class="hint" id="hint"></p>
-    </section>
-
-    <section id="activitySection" hidden>
-      <div class="section-head">
-        <h2>Activité</h2>
-        <button id="clearBtn" class="btn ghost small">Effacer</button>
-      </div>
-      <ul id="transfers" class="transfers"></ul>
-    </section>
   </main>
+
+  <!-- ================= Application ================= -->
+  <div id="appView" hidden>
+    <header class="top">
+      <div class="brand">
+        <img src="/icons/icon-192.png" alt="" width="38" height="38">
+        <span>Tossy</span>
+      </div>
+      <div class="top-actions">
+        <button id="installBtn" class="chip" hidden>Installer</button>
+        <button id="meBtn" class="chip" title="Cet appareil">
+          <span id="statusDot" class="dot"></span>
+          <span id="meName"></span>
+        </button>
+        <button id="settingsBtn" class="round-btn" aria-label="Réglages"></button>
+      </div>
+    </header>
+
+    <div id="banner" class="banner" hidden></div>
+
+    <main class="app">
+      <section class="intro">
+        <p class="eyebrow">Mes appareils</p>
+        <h1>On lance ça <span class="grad-text">où&nbsp;?</span></h1>
+      </section>
+
+      <section id="emptyState" class="card empty" hidden>
+        <img src="/icons/icon-192.png" alt="" width="64" height="64">
+        <h2>Ajoute ton premier appareil</h2>
+        <p class="muted">Ouvre Tossy sur ton autre appareil (téléphone, PC du boulot…) et connecte-toi avec ton identifiant. Ou plus simple : scanne un QR code.</p>
+        <button class="btn primary" data-link>Ajouter un appareil</button>
+      </section>
+
+      <section id="devices" class="devices"></section>
+
+      <p class="hint" id="hint"></p>
+
+      <section id="activitySection" class="activity" hidden>
+        <div class="section-head">
+          <h2>Activité</h2>
+          <button id="clearBtn" class="link-btn">Tout effacer</button>
+        </div>
+        <ul id="transfers" class="transfers"></ul>
+      </section>
+    </main>
+  </div>
 
   <input type="file" id="filePick" multiple hidden>
 
@@ -67,25 +120,15 @@
     <div id="dropTargets" class="drop-targets"></div>
   </div>
 
-  <dialog id="pairDlg" class="dlg">
+  <!-- ================= Fenêtres ================= -->
+  <dialog id="linkDlg" class="dlg">
     <form method="dialog" class="dlg-close"><button aria-label="Fermer">✕</button></form>
     <h2>Ajouter un appareil</h2>
-    <div class="pair-grid">
-      <div class="pair-panel" id="pairShow">
-        <h3>Scanne ce code avec l'autre appareil</h3>
-        <div id="qr" class="qr"></div>
-        <p class="code" id="pairCode">······</p>
-        <p class="muted small" id="pairInfo"></p>
-      </div>
-      <div class="pair-panel" id="pairEnter">
-        <h3>…ou tape le code affiché sur l'autre appareil</h3>
-        <form id="pairForm" class="pair-form">
-          <input id="pairInput" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="ABC123" aria-label="Code d'appairage">
-          <button class="btn primary">Jumeler</button>
-        </form>
-        <p class="error" id="pairError"></p>
-      </div>
-    </div>
+    <p class="muted small">Scanne ce QR code avec l'appareil photo de ton autre appareil : il sera connecté à ton compte, sans mot de passe.</p>
+    <div id="qr" class="qr"></div>
+    <p class="code" id="linkCodeShow">······</p>
+    <p class="muted small center" id="linkInfo"></p>
+    <p class="muted small center">Tu peux aussi simplement te connecter avec ton identifiant et ton mot de passe.</p>
   </dialog>
 
   <dialog id="pickDlg" class="dlg">
@@ -104,21 +147,53 @@
     </form>
   </dialog>
 
+  <dialog id="inviteDlg" class="dlg">
+    <form method="dialog" class="dlg-close"><button aria-label="Fermer">✕</button></form>
+    <h2>Lien d'invitation</h2>
+    <p class="muted small">Envoie ce lien à la personne à inviter. Il sert une seule fois et expire dans 7 jours. Elle aura son propre compte et ne verra que ses appareils.</p>
+    <div class="copy-row">
+      <input id="inviteUrl" readonly>
+      <button class="btn primary small" id="inviteCopy">Copier</button>
+    </div>
+  </dialog>
+
   <dialog id="settingsDlg" class="dlg">
     <form method="dialog" class="dlg-close"><button aria-label="Fermer">✕</button></form>
     <h2>Réglages</h2>
+
+    <h3>Cet appareil</h3>
     <label class="field">
-      <span>Nom de cet appareil</span>
+      <span>Nom</span>
       <input id="nameInput" maxlength="40">
     </label>
     <label class="check">
       <input type="checkbox" id="autoSaveInput">
       <span>Enregistrer automatiquement les fichiers reçus</span>
     </label>
-    <button id="notifBtn" class="btn small" hidden>Activer les notifications</button>
-    <h3>Appareils jumelés</h3>
-    <ul id="memberList" class="member-list"></ul>
-    <p class="muted small">Retirer un appareil l'empêche définitivement d'envoyer ou de recevoir. Pour le remettre, il faudra le jumeler à nouveau.</p>
+    <button id="notifBtn" class="btn soft small" hidden>Activer les notifications</button>
+
+    <h3>Mes appareils</h3>
+    <ul id="memberList" class="list"></ul>
+    <p class="muted small">Retirer un appareil le déconnecte de ton compte. Pour le remettre, il faudra se reconnecter dessus.</p>
+
+    <h3>Mon compte</h3>
+    <p class="account-line">Connecté en tant que <b id="accountName"></b></p>
+    <details class="pw-change">
+      <summary>Changer de mot de passe</summary>
+      <form id="pwForm">
+        <label class="field"><span>Mot de passe actuel</span><input type="password" id="pwCurrent" autocomplete="current-password"></label>
+        <label class="field"><span>Nouveau mot de passe</span><input type="password" id="pwNext" autocomplete="new-password" placeholder="au moins 8 caractères"></label>
+        <p class="error" id="pwError"></p>
+        <button class="btn primary small">Enregistrer</button>
+      </form>
+    </details>
+    <button id="logoutBtn" class="btn danger small">Se déconnecter de cet appareil</button>
+
+    <div id="adminBox" hidden>
+      <h3>Comptes</h3>
+      <ul id="userList" class="list"></ul>
+      <button id="inviteBtn" class="btn soft small">+ Créer un lien d'invitation</button>
+    </div>
   </dialog>
 
   <div id="toasts" class="toasts" aria-live="polite"></div>

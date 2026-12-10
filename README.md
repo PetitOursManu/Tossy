@@ -21,6 +21,7 @@
 - [Configuration](#configuration)
 - [Développement en local](#développement-en-local)
 - [Structure du projet](#structure-du-projet)
+- [Sécurité](#sécurité)
 - [Limites et pistes](#limites-et-pistes)
 
 ## Pourquoi Tossy ?
@@ -29,7 +30,8 @@ Faire passer un fichier de son téléphone à son PC, c'est souvent pénible : m
 
 - **une seule appli web**, qui marche dans n'importe quel navigateur (rien à installer au travail) et s'installe comme une vraie appli sur Android et sur PC ;
 - **le chemin le plus rapide, choisi tout seul** : en local quand on est sur le même réseau, à travers Internet sinon ;
-- **dans le menu « Partager » d'Android** : Partager → Tossy, et c'est parti.
+- **dans le menu « Partager » d'Android** : Partager → Tossy, et c'est parti ;
+- **privé** : ton Tossy est protégé par des comptes. Personne ne peut l'utiliser sans y avoir été invité.
 
 ## Fonctionnalités
 
@@ -41,37 +43,53 @@ Faire passer un fichier de son téléphone à son PC, c'est souvent pénible : m
 | 📱 **Menu Partager Android** | Tossy apparaît dans le menu Partager de toutes les applis une fois installé. |
 | 🖱️ **Sur PC** | Glisser-déposer, Ctrl+V, ou boutons « Fichiers » / « Texte ». |
 | 📋 **Textes et liens** | Copiés automatiquement dans le presse-papiers à l'arrivée. |
-| 🔐 **Jumelage** | Par QR code ou code à 6 caractères, une seule fois par appareil. Seuls tes appareils jumelés se voient. |
+| 🔐 **Comptes privés** | Pas d'inscription publique : le premier compte (admin) est créé avec un code affiché dans les logs du serveur, les suivants sur invitation. Chaque compte ne voit que ses propres appareils. |
+| 📷 **Ajout d'appareil sans mot de passe** | Un appareil déjà connecté affiche un QR code : on le scanne avec l'autre, et il est connecté au compte. |
 | 📁 **Tous les fichiers** | Aucun type interdit, pas de limite de taille en direct (4 Go par défaut via le serveur). |
 
 ## Utilisation
 
-### 1. Jumeler ses appareils (une seule fois)
+### 1. Créer ton compte (une seule fois)
 
-1. Sur le PC, ouvre ton Tossy (par exemple **https://tossy.example.com**) et clique **« Afficher un code »**.
-2. Sur le téléphone, scanne le QR code avec l'appareil photo. Tu peux aussi ouvrir Tossy et taper le code.
-3. C'est fait : chaque appareil voit l'autre dans « Mes appareils ».
+À la toute première ouverture, Tossy demande un **code de configuration**. Il est affiché dans les **logs du serveur** (dans Coolify : ta ressource → *Logs*), par exemple :
 
-Pour ajouter un troisième appareil (le PC du travail par exemple), refais la même chose depuis n'importe quel appareil déjà jumelé.
+```
+   Code de première configuration : ABCD-EF12
+```
 
-### 2. Installer Tossy sur Android (pour le menu Partager)
+Saisis-le avec l'identifiant et le mot de passe de ton choix : c'est le compte **administrateur**. Une fois ce compte créé, plus personne ne peut s'inscrire sans invitation. Le code change à chaque redémarrage tant qu'aucun compte n'existe.
+
+### 2. Ajouter tes appareils
+
+Sur chaque autre appareil (téléphone, PC du boulot…), ouvre ton Tossy et :
+
+- **connecte-toi** avec ton identifiant et ton mot de passe ;
+- **ou, plus simple**, sur un appareil déjà connecté, touche **« Ajouter un appareil »** et scanne le QR code avec l'autre. Il est connecté à ton compte sans taper de mot de passe. Le code à 6 caractères sous le QR code fonctionne aussi : *« Utiliser un code d'appareil »* sur l'écran de connexion.
+
+Chaque appareil reste connecté (environ un an sans s'en servir avant de devoir se reconnecter).
+
+### 3. Inviter quelqu'un (facultatif)
+
+Dans ⚙️ Réglages → *Comptes* (visible seulement par l'administrateur), **« Créer un lien d'invitation »** donne un lien à usage unique, valable 7 jours. La personne invitée crée son propre compte et ne voit que ses appareils. L'administrateur peut supprimer un compte au même endroit.
+
+### 4. Installer Tossy sur Android (pour le menu Partager)
 
 Dans Chrome, ouvre Tossy puis touche **« Installer »** en haut de la page (ou menu ⋮ → *Ajouter à l'écran d'accueil* → *Installer*). Tossy apparaît alors dans le menu **Partager** de toutes les applis.
 
-### 3. Envoyer
+### 5. Envoyer
 
 - **Depuis Android** : dans n'importe quelle appli, **Partager → Tossy**. Avec un seul autre appareil, l'envoi part directement. Sinon, Tossy demande vers lequel.
-- **Depuis un PC** : glisse les fichiers dans la fenêtre, colle-les avec **Ctrl+V**, ou clique **« Fichiers »** / **« Texte »** sur l'appareil de destination.
+- **Depuis un PC** : glisse les fichiers dans la fenêtre, colle-les avec **Ctrl+V**, ou clique **« Envoyer un fichier »** / **« Texte »** sur l'appareil de destination.
 
-Le badge sur chaque envoi indique le chemin utilisé : **⚡ Réseau local**, **Direct** (à travers Internet) ou **Via serveur**.
+Le badge sur chaque envoi indique le chemin utilisé : **⚡ Réseau local**, **Direct** (à travers Internet) ou **Via le serveur**.
 
-### 4. Recevoir
+### 6. Recevoir
 
 Les fichiers sont **enregistrés automatiquement** dans le dossier Téléchargements (désactivable dans ⚙️ Réglages). Un texte reçu est copié dans le presse-papiers. Si Tossy était fermé, les fichiers en attente arrivent à la prochaine ouverture.
 
 ### Réglages (⚙️)
 
-Renommer l'appareil, activer les notifications, couper l'enregistrement automatique, et **retirer un appareil** (téléphone perdu, PC qu'on ne veut plus) : un appareil retiré ne peut plus rien envoyer ni recevoir.
+Renommer l'appareil, activer les notifications, couper l'enregistrement automatique, **retirer un appareil** (téléphone perdu, PC qu'on ne veut plus : il est aussitôt déconnecté du compte), changer de mot de passe, se déconnecter.
 
 ## Comment ça marche
 
@@ -88,7 +106,7 @@ Renommer l'appareil, activer les notifications, couper l'enregistrement automati
        └──────────────► serveur ──────────────────────►┘
 ```
 
-1. Chaque appareil reste connecté au serveur (WebSocket). Le serveur sait quels appareils sont jumelés ensemble et lesquels sont en ligne.
+1. Chaque appareil reste connecté au serveur (WebSocket), avec la session de son compte. Le serveur sait quels appareils appartiennent à quel compte et lesquels sont en ligne. Un appareil ne peut échanger qu'avec les appareils de son propre compte.
 2. Pour un envoi, les deux appareils négocient une connexion **WebRTC** par l'intermédiaire du serveur, puis les données circulent **directement** de l'un à l'autre, chiffrées (DTLS). Sur le même Wi-Fi, elles restent dans le réseau local.
 3. Si la connexion directe n'aboutit pas en 10 secondes (réseau d'entreprise strict…) ou si le destinataire est hors ligne, le fichier est **déposé sur le serveur**. Il est supprimé dès qu'il a été récupéré, ou au bout de 24 h.
 
@@ -122,18 +140,22 @@ Tossy se déploie comme n'importe quelle appli Coolify à partir de ce dépôt p
    - Name : `tossy-data`
    - Destination Path : `/app/data`
 
-   C'est là que sont gardés les jumelages et les fichiers en attente. Sans ce volume, tout est perdu à chaque redéploiement, et il faudrait tout rejumeler.
+   C'est là que sont gardés les comptes, les sessions et les fichiers en attente. Sans ce volume, tout est perdu à chaque redéploiement : il faudrait recréer les comptes et reconnecter chaque appareil.
 
 4. **Variables d'environnement** (onglet *Environment Variables*) — facultatif, les valeurs par défaut conviennent. Voir [Configuration](#configuration).
 
 5. **Déployer** : bouton **Deploy**. Une fois terminé, vérifie :
    - `https://tossy.example.com/api/health` doit répondre `{"ok":true,...}` ;
-   - la page d'accueil doit afficher un point vert à côté du nom de l'appareil (connexion au serveur établie).
+   - la page d'accueil doit proposer de créer le compte administrateur.
 
-6. **Mises à jour automatiques** (facultatif) : pour redéployer à chaque `git push`, va dans l'onglet *Webhooks* de la ressource. Copie l'URL GitHub qu'il donne et ajoute-la dans *GitHub → Settings → Webhooks* du dépôt (Content type `application/json`, avec le secret indiqué). Sinon, il suffit de cliquer **Redeploy** dans Coolify.
+6. **Créer le compte administrateur** : onglet *Logs* de la ressource, repère la ligne `Code de première configuration : XXXX-XXXX`, puis saisis ce code sur la page d'accueil avec ton identifiant et ton mot de passe. Fais-le juste après le déploiement : tant qu'aucun compte n'existe, la page de création reste accessible (mais inutilisable sans le code).
+
+7. **Mises à jour automatiques** (facultatif) : pour redéployer à chaque `git push`, va dans l'onglet *Webhooks* de la ressource. Copie l'URL GitHub qu'il donne et ajoute-la dans *GitHub → Settings → Webhooks* du dépôt (Content type `application/json`, avec le secret indiqué). Sinon, il suffit de cliquer **Redeploy** dans Coolify.
 
 ### Bon à savoir
 
+- **Mise à jour depuis la version 0.1** (jumelage sans compte) : les anciens jumelages et fichiers en attente sont effacés au premier démarrage. Crée le compte administrateur comme à l'étape 6, puis reconnecte tes appareils.
+- **Mot de passe oublié** : il n'y a pas de récupération par e-mail. Un autre administrateur peut supprimer le compte, qui sera recréé sur invitation. Pour l'administrateur unique : arrête Tossy, supprime le fichier `state.json` du volume (cela efface tous les comptes) et recommence à l'étape 6.
 - **WebSocket** : le proxy de Coolify (Traefik ou Caddy) les gère sans réglage particulier.
 - **Contrôle de santé** : le `Dockerfile` en inclut un (`/api/health`). Coolify affiche donc l'état *Healthy*.
 - **Gros envois relayés coupés au bout d'environ 1 minute ?** Traefik v3 a un délai de lecture de 60 s par défaut. Dans *Servers* → ton serveur → *Proxy*, ajoute à la commande de Traefik
@@ -169,7 +191,7 @@ Toutes les variables sont facultatives.
 |---|---|---|
 | `PORT` | `8080` | Port d'écoute. |
 | `HOST` | `0.0.0.0` | Adresse d'écoute. |
-| `DATA_DIR` | `./data` (`/app/data` dans Docker) | Jumelages et fichiers en attente. |
+| `DATA_DIR` | `./data` (`/app/data` dans Docker) | Comptes, sessions et fichiers en attente. |
 | `MAX_DROP_MB` | `4096` | Taille max d'un fichier relayé par le serveur (pas de limite en direct). |
 | `DROP_TTL_HOURS` | `24` | Durée de conservation d'un fichier non récupéré. |
 | `STUN_URLS` | serveurs STUN publics de Google et Cloudflare | Serveurs STUN (séparés par des virgules), utilisés pour établir le direct à travers Internet. |
@@ -183,28 +205,36 @@ npm install
 npm run dev
 ```
 
-Ouvre http://localhost:8080. Pour simuler deux appareils sur le même PC, ouvre aussi **http://127.0.0.1:8080** dans un autre onglet : c'est vu comme un autre appareil. Jumelle-les avec le code, puis glisse un fichier.
+Ouvre http://localhost:8080 et crée le compte avec le code affiché dans le terminal. Pour simuler deux appareils sur le même PC, ouvre aussi **http://127.0.0.1:8080** dans un autre onglet : c'est vu comme un autre appareil. Connecte-le (identifiant ou code d'appareil), puis glisse un fichier.
 
 | Commande | Effet |
 |---|---|
 | `npm start` | Lance le serveur. |
 | `npm run dev` | Lance le serveur et le redémarre à chaque modification. |
-| `npm run icons` | Régénère les icônes (sans dépendance). |
+| `npm run icons` | Régénère les icônes à partir de `assets/logo-source.webp` (utilise `sharp`, installé en dépendance de développement). |
 
 ## Structure du projet
 
 ```
-server/index.js           Serveur : fichiers statiques, jumelage, signalisation WebRTC, dépôt temporaire
+server/index.js           Serveur : comptes et sessions, fichiers statiques, signalisation WebRTC, dépôt temporaire
 public/index.html         Page de l'appli
-public/app.js             Interface, envoi/réception, glisser-déposer, réglages
+public/app.js             Interface, connexion, envoi/réception, glisser-déposer, réglages
 public/rtc.js             Transferts directs WebRTC (découpage, contrôle de débit, écriture sur disque)
 public/sw.js              Service worker : installation, cache, réception du menu Partager
 public/idb.js             Passage des fichiers partagés du service worker à la page
 public/manifest.webmanifest  Manifeste PWA (dont l'entrée « share_target » pour Android)
 public/icons/             Icônes générées
+assets/logo-source.webp   Logo d'origine
 scripts/make-icons.mjs    Générateur d'icônes
 Dockerfile                Image de production (utilisée par Coolify)
 ```
+
+## Sécurité
+
+- Mots de passe hachés avec **scrypt** ; sessions dans un cookie `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS.
+- Après 20 essais ratés (mot de passe, code, invitation) en un quart d'heure, une adresse IP est bloquée temporairement.
+- Toute l'API, le WebSocket et les téléchargements exigent une session. Le WebSocket refuse les connexions venant d'un autre site.
+- Un compte ne peut ni voir les appareils d'un autre compte, ni leur envoyer quoi que ce soit.
 
 ## Limites et pistes
 

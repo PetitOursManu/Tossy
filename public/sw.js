@@ -1,8 +1,8 @@
 // Service worker de Tossy : rend l'appli installable, la charge vite,
 // et reçoit les fichiers envoyés depuis le menu « Partager » d'Android.
-const CACHE = 'tossy-v1';
+const CACHE = 'tossy-v2';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/rtc.js', '/idb.js', '/vendor/qrcode.js',
-  '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
+  '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-64.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

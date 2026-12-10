@@ -25,14 +25,35 @@ const timeAgo = (t) => {
 };
 const isUrl = (t) => /^https?:\/\/\S+$/i.test(t.trim());
 
+async function api(url, body, method) {
+  const r = await fetch(url, {
+    method: method || (body ? 'POST' : 'GET'),
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined,
+    credentials: 'same-origin',
+  });
+  let data = {};
+  try { data = await r.json(); } catch { /* vide */ }
+  if (!r.ok) throw Object.assign(new Error(data.error || `Erreur ${r.status}`), { status: r.status });
+  return data;
+}
+
+const svg = (inner, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${inner}</svg>`;
 const ICONS = {
-  phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
-  tablet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
-  desktop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
-  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
-  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
-  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  phone: svg('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/>'),
+  tablet: svg('<rect x="4.5" y="2.5" width="15" height="19" rx="2.5"/><path d="M11 18.5h2"/>'),
+  desktop: svg('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
+  up: svg('<path d="M12 19V5M6 11l6-6 6 6"/>', 'stroke-width="2.4"'),
+  down: svg('<path d="M12 5v14M6 13l6 6 6-6"/>', 'stroke-width="2.4"'),
+  link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+  note: svg('<path d="M4 7V5h16v2M9 19h6M12 5v14"/>'),
+  clip: svg('<path d="m21 11-8.6 8.6a5 5 0 0 1-7-7l8.5-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.3-2.4l7.9-7.9"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>', 'stroke-width="2.4"'),
+  bolt: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>',
+  cloud: svg('<path d="M17.5 19H7a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 11 4 4 0 0 1 17.5 19Z"/>', 'stroke-width="2.4"'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>'),
 };
+const KIND_LABEL = { phone: 'Téléphone', tablet: 'Tablette', desktop: 'Ordinateur' };
 
 // ================================================================ identité de l'appareil
 const ua = navigator.userAgent;
@@ -58,33 +79,131 @@ const store = (() => {
   s.kind ||= guessKind();
   s.autoSave ??= true;
   s.seenDrops ||= [];
+  delete s.groupId; // ancienne version (jumelage sans compte)
   return s;
 })();
 const save = () => localStorage.setItem(LS_KEY, JSON.stringify(store));
 save();
 
 // ================================================================ état
+let me = null;             // compte connecté {username, admin}
 let ws = null;
-let connected = false;
+let stopped = false;       // déconnecté du compte : plus de reconnexion
 let retry = 0;
-let devices = [];          // autres appareils du groupe
-let members = [];          // tous les appareils du groupe (dont celui-ci)
+let devices = [];          // autres appareils du compte
+let members = [];          // tous les appareils du compte (dont celui-ci)
 let devicesKnown = false;  // première liste reçue
 let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
 let maxDropBytes = Infinity;
-let pendingPairCode = null;
 let pendingShare = null;
 let transfers = [];
 
-fetch('/api/config').then((r) => r.json()).then((c) => {
-  if (c.iceServers) iceServers = c.iceServers;
-  if (c.maxDropBytes) maxDropBytes = c.maxDropBytes;
-}).catch(() => {});
+// Liens reçus : #link=CODE (QR d'un appareil connecté) ou #invite=CODE (invitation).
+const hashParams = new URLSearchParams(location.hash.slice(1));
+const hashLink = hashParams.get('link') || hashParams.get('pair');
+const hashInvite = hashParams.get('invite');
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 
-const hashPair = location.hash.match(/pair=([A-Za-z0-9]+)/);
-if (hashPair) {
-  pendingPairCode = hashPair[1];
-  history.replaceState(null, '', location.pathname + location.search);
+// ================================================================ connexion au compte
+let authMode = 'login';
+const AUTH_MODES = {
+  login: { title: 'Connexion', submit: 'Se connecter', alt: true },
+  setup: {
+    title: 'Bienvenue sur ton Tossy',
+    intro: 'Crée le compte administrateur. Le code de configuration est affiché dans les logs du serveur (dans Coolify : ta ressource → Logs).',
+    submit: 'Créer mon compte',
+  },
+  register: {
+    title: 'Créer ton compte',
+    intro: 'Tu as été invité sur ce Tossy. Choisis un identifiant et un mot de passe.',
+    submit: 'Créer mon compte',
+  },
+  link: {
+    title: 'Code d\'appareil',
+    intro: 'Tape le code affiché sous le QR code, sur ton appareil déjà connecté.',
+    submit: 'Connecter cet appareil',
+    back: true,
+  },
+};
+
+function showAuth(mode, error) {
+  authMode = mode;
+  const m = AUTH_MODES[mode];
+  $('#appView').hidden = true;
+  $('#authView').hidden = false;
+  $('#authTitle').textContent = m.title;
+  $('#authIntro').textContent = m.intro || '';
+  $('#authIntro').hidden = !m.intro;
+  $('#authSubmit').textContent = m.submit;
+  $('#authBack').hidden = !m.back;
+  $('#authAlt').hidden = !m.alt;
+  $('#authError').textContent = error || '';
+  document.querySelectorAll('#authForm [data-for]').forEach((el) => { el.hidden = !el.dataset.for.split(' ').includes(mode); });
+  $('#password').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  const first = { login: '#username', setup: '#setupCode', register: '#username', link: '#linkCode' }[mode];
+  setTimeout(() => $(first)?.focus(), 30);
+}
+
+$('#authForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#authSubmit');
+  $('#authError').textContent = '';
+  const username = $('#username').value.trim();
+  const password = $('#password').value;
+  let url, body;
+  if (authMode === 'link') {
+    const code = $('#linkCode').value.trim();
+    if (code.length < 4) { $('#authError').textContent = 'Tape le code à 6 caractères'; return; }
+    url = '/api/auth/link'; body = { code };
+  } else {
+    if (!username || !password) { $('#authError').textContent = 'Remplis l\'identifiant et le mot de passe'; return; }
+    url = `/api/auth/${authMode}`;
+    body = { username, password };
+    if (authMode === 'setup') body.setupCode = $('#setupCode').value;
+    if (authMode === 'register') body.invite = hashInvite;
+  }
+  btn.disabled = true;
+  try {
+    const r = await api(url, body);
+    $('#password').value = '';
+    startApp(r.user);
+  } catch (err) {
+    $('#authError').textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('#useLinkBtn').addEventListener('click', () => showAuth('link'));
+$('#authBack').addEventListener('click', () => showAuth('login'));
+$('#pwToggle').addEventListener('click', () => {
+  const show = $('#password').type === 'password';
+  $('#password').type = show ? 'text' : 'password';
+  $('#pwToggle').textContent = show ? 'Masquer' : 'Afficher';
+});
+
+function startApp(user) {
+  me = user;
+  stopped = false;
+  $('#authView').hidden = true;
+  $('#appView').hidden = false;
+  $('#accountName').textContent = user.username;
+  $('#adminBox').hidden = !user.admin;
+  api('/api/config').then((c) => {
+    if (c.iceServers) iceServers = c.iceServers;
+    if (c.maxDropBytes) maxDropBytes = c.maxDropBytes;
+  }).catch(() => {});
+  render();
+  connect();
+  loadShare();
+}
+
+function signedOut(message) {
+  stopped = true;
+  me = null;
+  devices = []; members = []; devicesKnown = false;
+  try { ws?.close(); } catch { /* déjà fermé */ }
+  document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  showAuth('login', message);
 }
 
 // ================================================================ serveur (WebSocket)
@@ -94,14 +213,19 @@ function wsSend(msg) {
 }
 
 function connect() {
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => {
+  if (stopped) return;
+  const sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws = sock;
+  sock.onopen = () => {
     retry = 0;
-    wsSend({ type: 'hello', deviceId: store.deviceId, name: store.name, kind: store.kind, groupId: store.groupId });
+    wsSend({ type: 'hello', deviceId: store.deviceId, name: store.name, kind: store.kind });
   };
-  ws.onmessage = (e) => { try { onServer(JSON.parse(e.data)); } catch (err) { console.error(err); } };
-  ws.onclose = (e) => {
+  sock.onmessage = (e) => { try { onServer(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+  sock.onclose = (e) => {
+    if (ws !== sock) return;
     setConnected(false);
+    if (stopped) return;
+    if (e.code === 4401) { signedOut('Cet appareil a été déconnecté de ton compte.'); return; }
     if (e.code === 4001) {
       showBanner('Tossy est ouvert ailleurs (un autre onglet ?).', 'Utiliser ici', () => { hideBanner(); connect(); });
       return;
@@ -114,12 +238,8 @@ function onServer(m) {
   switch (m.type) {
     case 'welcome':
       if (m.iceServers) iceServers = m.iceServers;
+      if (m.user) { me = m.user; $('#adminBox').hidden = !me.admin; }
       setConnected(true);
-      if (pendingPairCode) { wsSend({ type: 'pair-redeem', code: pendingPairCode }); pendingPairCode = null; }
-      break;
-    case 'group':
-      store.groupId = m.groupId || undefined;
-      save();
       break;
     case 'devices':
       members = m.devices;
@@ -128,16 +248,12 @@ function onServer(m) {
       render();
       if (pendingShare && devices.length) flushShare();
       break;
-    case 'pair-code':
-      showPairCode(m.code, m.expires);
+    case 'link-code':
+      showLinkCode(m.code, m.expires);
       break;
-    case 'pair-error':
-      $('#pairError').textContent = m.error;
-      if (!$('#pairDlg').open) { openPair('enter'); $('#pairError').textContent = m.error; }
-      break;
-    case 'paired':
-      $('#pairDlg').close();
-      toast(m.name ? `Jumelé avec « ${m.name} » ✓` : 'Appareil jumelé ✓');
+    case 'linked':
+      if ($('#linkDlg').open) $('#linkDlg').close();
+      toast(`« ${m.name} » est connecté ✓`);
       askNotifications();
       break;
     case 'signal':
@@ -153,17 +269,15 @@ function onServer(m) {
     }
     case 'text-queued': {
       const t = transfers.find((x) => x.ref === m.ref);
-      if (t) update(t, { status: m.online ? 'done' : 'waiting' });
+      if (t && t.status === 'sending') update(t, { status: m.online ? 'done' : 'waiting', dropId: m.id });
       break;
     }
   }
 }
 
 function setConnected(on) {
-  connected = on;
   $('#statusDot').classList.toggle('on', on);
   $('#meBtn').title = on ? 'Connecté' : 'Connexion au serveur…';
-  render();
 }
 
 // ================================================================ transferts
@@ -179,7 +293,7 @@ const rtc = createRtc({
       onStart: (metas) => {
         items = metas.map((f) => addTransfer({ dir: 'in', peer, name: f.name, size: f.size, done: 0, status: 'receiving', mode }));
       },
-      onProgress: (i, bytes) => items[i] && update(items[i], { done: bytes }),
+      onProgress: (i, bytes) => items[i] && progress(items[i], bytes),
       onFile: (i, file) => {
         const t = items[i];
         if (!t) return;
@@ -201,6 +315,13 @@ function addTransfer(t) {
   return t;
 }
 function update(t, patch) { Object.assign(t, patch); scheduleRender(); }
+function progress(t, bytes) {
+  const now = performance.now();
+  if (!t.startAt) { t.startAt = now; t.startBytes = bytes; }
+  const secs = (now - t.startAt) / 1000;
+  if (secs > 0.5) t.rate = (bytes - t.startBytes) / secs;
+  update(t, { done: bytes });
+}
 
 async function sendFilesTo(dev, fileList) {
   const files = [...fileList];
@@ -213,7 +334,7 @@ async function sendFilesTo(dev, fileList) {
     try {
       await rtc.sendFiles(dev.id, files, {
         onMode: (mode) => items.forEach((t) => update(t, { mode, status: 'sending' })),
-        onProgress: (i, b) => update(items[i], { done: b }),
+        onProgress: (i, b) => progress(items[i], b),
         onFileDone: (i) => update(items[i], { status: 'done', done: files[i].size }),
       });
       return;
@@ -231,20 +352,20 @@ function uploadDrop(dev, file, t) {
       update(t, { status: 'error', error: `trop gros pour le relais (max ${fmtSize(maxDropBytes)})` });
       return resolve();
     }
-    update(t, { mode: 'relay', status: 'sending', done: 0 });
+    update(t, { mode: 'relay', status: 'sending', done: 0, startAt: 0, rate: 0 });
     const x = new XMLHttpRequest();
     x.open('POST', '/api/drop');
-    x.setRequestHeader('X-Tossy-Group', store.groupId || '');
     x.setRequestHeader('X-Tossy-From', store.deviceId);
     x.setRequestHeader('X-Tossy-To', dev.id);
     x.setRequestHeader('X-Tossy-Name', encodeURIComponent(file.name || 'fichier'));
     x.setRequestHeader('X-Tossy-Type', file.type || 'application/octet-stream');
-    x.upload.onprogress = (e) => update(t, { done: e.loaded });
+    x.upload.onprogress = (e) => progress(t, e.loaded);
     x.onload = () => {
       let r = {};
       try { r = JSON.parse(x.responseText); } catch { /* vide */ }
       if (x.status === 200) update(t, { status: r.online ? 'relayed' : 'waiting', dropId: r.id, done: file.size });
       else update(t, { status: 'error', error: r.error || `erreur ${x.status}` });
+      if (x.status === 401) signedOut('Ta session a expiré, reconnecte-toi.');
       resolve();
     };
     x.onerror = () => { update(t, { status: 'error', error: 'réseau indisponible' }); resolve(); };
@@ -307,10 +428,21 @@ async function copyText(text, silent) {
 
 // ================================================================ choix de l'appareil cible
 let pickResolve = null;
+function pickItem(d) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = `pick-item${d.online ? ' online' : ''}`;
+  el.dataset.id = d.id;
+  el.innerHTML = `<span class="tile">${ICONS[d.kind] || ICONS.desktop}</span>
+    <span class="dev-text"><span class="dev-name"><h3>${esc(d.name)}</h3></span>
+    <span class="dev-state">${d.online ? 'En ligne' : esc(`Hors ligne · ${timeAgo(d.lastSeen)}`)}</span></span>`;
+  return el;
+}
+
 function chooseTarget(what) {
   if (!devices.length) {
-    toast('Jumelle d\'abord un autre appareil');
-    openPair('show');
+    toast('Ajoute d\'abord un autre appareil');
+    openLink();
     return Promise.resolve(null);
   }
   if (devices.length === 1) return Promise.resolve(devices[0]);
@@ -321,7 +453,7 @@ function chooseTarget(what) {
     list.innerHTML = '';
     const sorted = [...devices].sort((a, b) => (b.id === store.lastTarget) - (a.id === store.lastTarget) || b.online - a.online);
     for (const d of sorted) {
-      const el = deviceCard(d, false);
+      const el = pickItem(d);
       el.addEventListener('click', () => { pickResolve = null; $('#pickDlg').close(); resolve(d); });
       list.append(el);
     }
@@ -358,133 +490,144 @@ async function loadShare() {
 async function flushShare() {
   const s = pendingShare;
   if (!s) return;
-  if (!devices.length) { openPair('show'); toast('Jumelle un appareil : l\'envoi partira juste après'); return; }
+  if (!devices.length) { openLink(); toast('Ajoute un appareil : l\'envoi partira juste après'); return; }
   pendingShare = null;
   const sent = await sendAnything(s.files, s.text);
   if (sent && devices.length === 1) toast(`Envoi vers ${devices[0].name}…`);
 }
 
-// ================================================================ appairage
-let pairTimer = null;
-function openPair(focus) {
-  $('#pairError').textContent = '';
-  $('#pairInput').value = '';
-  $('#pairCode').textContent = '······';
+// ================================================================ ajout d'un appareil (QR code)
+let linkTimer = null;
+function openLink() {
+  $('#linkCodeShow').textContent = '······';
   $('#qr').innerHTML = '';
-  $('#pairInfo').textContent = '';
-  if (!$('#pairDlg').open) $('#pairDlg').showModal();
-  wsSend({ type: 'pair-create' });
-  if (focus === 'enter') setTimeout(() => $('#pairInput').focus(), 50);
+  $('#linkInfo').textContent = '';
+  if (!$('#linkDlg').open) $('#linkDlg').showModal();
+  if (!wsSend({ type: 'link-create' })) $('#linkInfo').textContent = 'Pas de connexion au serveur, réessaie dans un instant.';
 }
 
-function showPairCode(code, expires) {
-  $('#pairCode').textContent = code;
-  const url = `${location.origin}/#pair=${code}`;
+function showLinkCode(code, expires) {
+  $('#linkCodeShow').textContent = code;
+  const url = `${location.origin}/#link=${code}`;
   if (window.qrcode) {
     const qr = window.qrcode(0, 'M');
     qr.addData(url);
     qr.make();
     $('#qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
   }
-  clearInterval(pairTimer);
+  clearInterval(linkTimer);
   const tick = () => {
     const left = Math.max(0, Math.round((expires - Date.now()) / 1000));
-    $('#pairInfo').textContent = left
-      ? `Ou ouvre ${location.host} et tape ce code. Valable ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}.`
+    $('#linkInfo').textContent = left
+      ? `Ou ouvre ${location.host}, touche « Utiliser un code d'appareil » et tape ce code. Valable ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}.`
       : 'Code expiré — ferme et rouvre cette fenêtre.';
-    if (!left || !$('#pairDlg').open) clearInterval(pairTimer);
+    if (!left || !$('#linkDlg').open) clearInterval(linkTimer);
   };
   tick();
-  pairTimer = setInterval(tick, 1000);
+  linkTimer = setInterval(tick, 1000);
 }
-
-$('#pairForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const code = $('#pairInput').value.trim();
-  if (code.length < 4) { $('#pairError').textContent = 'Tape le code à 6 caractères'; return; }
-  $('#pairError').textContent = '';
-  if (!wsSend({ type: 'pair-redeem', code })) $('#pairError').textContent = 'Pas de connexion au serveur';
-});
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-pair]');
-  if (b) openPair(b.dataset.pair);
-});
+document.addEventListener('click', (e) => { if (e.target.closest('[data-link]')) openLink(); });
 
 // ================================================================ rendu
 let renderQueued = false;
 function scheduleRender() {
   if (renderQueued) return;
   renderQueued = true;
-  // requestAnimationFrame est suspendu dans un onglet caché : on passe par un minuteur.
-  const run = () => { renderQueued = false; renderTransfers(); };
-  if (document.hidden) setTimeout(run, 250); else requestAnimationFrame(run);
+  // requestAnimationFrame peut être suspendu (onglet ou fenêtre cachés) : un minuteur prend le relais.
+  let done = false;
+  const run = () => { if (done) return; done = true; renderQueued = false; renderTransfers(); };
+  requestAnimationFrame(run);
+  setTimeout(run, 250);
 }
 
-function deviceCard(d, withActions) {
-  const el = document.createElement(withActions ? 'div' : 'button');
-  el.className = `device${d.online ? ' online' : ''}`;
-  el.dataset.id = d.id;
-  el.innerHTML = `
-    <div class="ico">${ICONS[d.kind] || ICONS.desktop}</div>
-    <div class="name">${esc(d.name)}</div>
-    <div class="state">${d.online ? '● En ligne' : esc(timeAgo(d.lastSeen))}</div>
-    ${withActions ? `<div class="actions">
-      <button class="btn primary small" data-act="files">Fichiers</button>
-      <button class="btn small" data-act="text">Texte</button>
-    </div>` : ''}`;
-  return el;
+function deviceCard(d) {
+  const last = d.id === store.lastTarget && devices.length > 1;
+  return `<article class="card device ${d.online ? 'online' : 'offline'}${last ? ' last' : ''}" data-id="${esc(d.id)}">
+    <div class="dev-head">
+      <div class="tile">${ICONS[d.kind] || ICONS.desktop}</div>
+      <div class="dev-text">
+        <div class="dev-name"><h3>${esc(d.name)}</h3>${last ? '<span class="tag">Dernier</span>' : ''}</div>
+        <p class="dev-sub">${KIND_LABEL[d.kind] || 'Appareil'}</p>
+        <p class="dev-state">${d.online ? 'En ligne' : esc(`Hors ligne · ${timeAgo(d.lastSeen)} — recevra à sa prochaine ouverture`)}</p>
+      </div>
+    </div>
+    <div class="dev-actions">
+      <button class="btn primary" data-act="files">${ICONS.clip} Envoyer un fichier</button>
+      <button class="btn soft" data-act="text">${ICONS.note} Texte</button>
+    </div>
+  </article>`;
 }
 
 function render() {
   $('#meName').textContent = store.name;
-  const paired = devices.length > 0;
-  $('#onboarding').hidden = paired || (!devicesKnown && !!store.groupId);
-  $('#devicesSection').hidden = !paired;
-  const box = $('#devices');
-  box.innerHTML = '';
-  for (const d of devices) box.append(deviceCard(d, true));
+  const has = devices.length > 0;
+  $('#emptyState').hidden = has || !devicesKnown;
+  const sorted = [...devices].sort((a, b) => (b.id === store.lastTarget) - (a.id === store.lastTarget) || b.online - a.online);
+  $('#devices').innerHTML = has
+    ? sorted.map(deviceCard).join('') + `<button class="add-device" data-link>${ICONS.plus} Ajouter un appareil</button>`
+    : '';
+  $('#devices').hidden = !has;
   const mobile = store.kind !== 'desktop';
-  $('#hint').textContent = mobile
-    ? 'Astuce : depuis n\'importe quelle appli, touche « Partager » puis Tossy (installe l\'appli d\'abord).'
-    : 'Astuce : glisse des fichiers dans la fenêtre ou colle-les (Ctrl+V).';
+  $('#hint').innerHTML = mobile
+    ? 'Depuis n\'importe quelle appli, fais <b>Partager → Tossy</b> (installe l\'appli d\'abord).'
+    : 'Glisse des fichiers ici, colle avec <kbd>Ctrl+V</kbd>, ou fais <b>Partager → Tossy</b> sur Android.';
+  $('#hint').hidden = !has;
   renderMembers();
   renderTransfers();
 }
 
-const STATUS = {
-  connecting: ['Connexion…', ''],
-  sending: ['Envoi…', ''],
-  receiving: ['Réception…', ''],
-  done: ['Terminé', 'st-ok'],
-  relayed: ['Envoyé via le serveur', 'st-ok'],
-  waiting: ['En attente : sera livré à sa prochaine connexion', 'st-wait'],
-  delivered: ['Récupéré ✓', 'st-ok'],
-  error: ['Échec', 'st-error'],
+const MODE = {
+  lan: `<span class="badge lan">${ICONS.bolt} Réseau local</span>`,
+  p2p: '<span class="badge p2p">Direct</span>',
+  turn: `<span class="badge turn">${ICONS.cloud} Relais</span>`,
+  relay: `<span class="badge relay">${ICONS.cloud} Via le serveur</span>`,
 };
-const MODE = { lan: ['⚡ Réseau local', 'lan'], p2p: ['Direct', 'p2p'], turn: ['Relais TURN', 'turn'], relay: ['Via serveur', 'relay'] };
+
+function statusHtml(t, pct) {
+  switch (t.status) {
+    case 'connecting': return '<span class="status">Connexion…</span>';
+    case 'sending':
+    case 'receiving': return t.size ? `<span class="status">${pct} %</span>` : '<span class="status">…</span>';
+    case 'done': return t.dir === 'in' && t.kind !== 'text' ? '' : '<span class="status ok">✓ Terminé</span>';
+    case 'relayed': return '<span class="status ok">✓ Envoyé</span>';
+    case 'waiting': return '<span class="status">En attente<br>de récupération</span>';
+    case 'delivered': return '<span class="status ok">✓ Récupéré</span>';
+    case 'error': return '<span class="status error">Échec</span>';
+    default: return '';
+  }
+}
 
 function renderTransfers() {
   $('#activitySection').hidden = !transfers.length;
-  const ul = $('#transfers');
-  ul.innerHTML = transfers.map((t) => {
-    const [label, cls] = STATUS[t.status] || ['', ''];
-    const mode = t.mode && MODE[t.mode] ? `<span class="badge ${MODE[t.mode][1]}">${MODE[t.mode][0]}</span>` : '';
+  $('#transfers').innerHTML = transfers.map((t) => {
     const active = ['sending', 'receiving', 'connecting'].includes(t.status) && t.size;
     const pct = active ? Math.min(100, Math.round((t.done / t.size) * 100) || 0) : 0;
-    const who = t.dir === 'in' ? `de ${esc(t.peer)}` : `vers ${esc(t.peer)}`;
+    const who = t.dir === 'in' ? `De ${esc(t.peer)}` : `À ${esc(t.peer)}`;
+    const isText = t.kind === 'text';
+    const meta = [
+      isText ? `${isUrl(t.text) ? 'Lien' : 'Texte'} ${t.dir === 'in' ? 'de' : 'pour'} ${esc(t.peer)}` : who,
+      t.size != null ? fmtSize(t.size) : '',
+      active && t.rate ? `<span class="speed">${fmtSize(t.rate)}/s</span>` : '',
+      t.mode && MODE[t.mode] ? MODE[t.mode] : '',
+      t.error ? `<span class="status error">${esc(t.error)}</span>` : '',
+    ].filter(Boolean).join(' · ').replace(/ · (<span class="badge)/g, ' $1');
     let acts = '';
-    if (t.kind === 'text') {
-      acts = `<button class="btn small" data-copy="${t.id}">Copier</button>${isUrl(t.text) ? `<a class="btn small" href="${esc(t.text.trim())}" target="_blank" rel="noopener">Ouvrir</a>` : ''}`;
+    if (isText) {
+      acts = `<button class="btn" data-copy="${t.id}">Copier</button>${isUrl(t.text) ? `<a class="btn dark" href="${esc(t.text.trim())}" target="_blank" rel="noopener noreferrer">Ouvrir</a>` : ''}`;
     } else if (t.dir === 'in' && t.url && t.status === 'done') {
-      acts = `<a class="btn small${t.saved ? '' : ' primary'}" href="${esc(t.url)}" download="${esc(t.name)}">Enregistrer</a>${t.local ? `<a class="btn small" href="${esc(t.url)}" target="_blank" rel="noopener">Ouvrir</a>` : ''}`;
+      acts = `<a class="btn ${t.saved ? '' : 'primary'}" href="${esc(t.url)}" download="${esc(t.name)}">${t.saved ? 'Enregistrer à nouveau' : 'Enregistrer'}</a>${t.local ? `<a class="btn dark" href="${esc(t.url)}" target="_blank" rel="noopener">Ouvrir</a>` : ''}`;
     }
-    return `<li class="tr ${t.dir}">
-      <div class="dir">${t.dir === 'in' ? ICONS.down : ICONS.up}</div>
-      <div class="title${t.kind === 'text' ? ' text' : ''}">${esc(t.kind === 'text' ? t.text : t.name)}</div>
-      <div class="acts">${acts}</div>
-      <div class="meta">${who}${t.size != null ? ` · ${fmtSize(t.size)}` : ''} ${mode}
-        <span class="${cls}">${label}${active ? ` ${pct} %` : ''}${t.error ? ` : ${esc(t.error)}` : ''}</span></div>
+    return `<li class="tr ${t.dir}${isText ? ' text' : ''}">
+      <div class="tr-row">
+        <div class="ic">${isText ? (isUrl(t.text) ? ICONS.link : ICONS.note) : t.dir === 'in' ? ICONS.down : ICONS.up}</div>
+        <div class="tr-text">
+          <p class="tr-title">${esc(isText ? t.text.replace(/^https?:\/\//, '') : t.name)}</p>
+          <p class="tr-meta">${meta}</p>
+        </div>
+        ${statusHtml(t, pct)}
+      </div>
       ${active ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}
+      ${acts ? `<div class="tr-acts">${acts}</div>` : ''}
     </li>`;
   }).join('');
 }
@@ -511,6 +654,7 @@ $('#devices').addEventListener('click', (e) => {
   const dev = devices.find((d) => d.id === card.dataset.id);
   if (!dev) return;
   if (e.target.closest('[data-act="text"]')) return openText(dev);
+  if (!e.target.closest('[data-act="files"]')) return;
   pickTarget = dev;
   $('#filePick').value = '';
   $('#filePick').click();
@@ -540,7 +684,7 @@ $('#textInput').addEventListener('keydown', (e) => {
 let dragDepth = 0;
 const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
 window.addEventListener('dragenter', (e) => {
-  if (!hasFiles(e) || !devices.length) return;
+  if (!hasFiles(e) || !me || !devices.length) return;
   e.preventDefault();
   if (dragDepth++ === 0) showDropOverlay();
 });
@@ -551,7 +695,7 @@ window.addEventListener('dragleave', (e) => {
 window.addEventListener('dragover', (e) => {
   if (!hasFiles(e)) return;
   e.preventDefault();
-  document.querySelectorAll('#dropTargets .device').forEach((c) => c.classList.toggle('dragover', c.contains(e.target)));
+  document.querySelectorAll('#dropTargets .pick-item').forEach((c) => c.classList.toggle('dragover', c.contains(e.target)));
 });
 window.addEventListener('drop', (e) => {
   if (!hasFiles(e)) return;
@@ -559,8 +703,8 @@ window.addEventListener('drop', (e) => {
   dragDepth = 0;
   $('#dropOverlay').hidden = true;
   const files = e.dataTransfer.files;
-  if (!files.length || !devices.length) return;
-  const card = e.target.closest?.('#dropTargets .device');
+  if (!files.length || !me || !devices.length) return;
+  const card = e.target.closest?.('#dropTargets .pick-item');
   const dev = card ? devices.find((d) => d.id === card.dataset.id) : devices.length === 1 ? devices[0] : null;
   if (dev) sendFilesTo(dev, files);
   else toast('Lâche les fichiers sur l\'appareil de destination');
@@ -573,13 +717,13 @@ function showDropOverlay() {
     $('#dropTitle').textContent = `Lâche pour envoyer à ${devices[0].name}`;
   } else {
     $('#dropTitle').textContent = 'Lâche sur l\'appareil de destination';
-    for (const d of devices) box.append(deviceCard(d, false));
+    for (const d of devices) box.append(pickItem(d));
   }
   $('#dropOverlay').hidden = false;
 }
 
 document.addEventListener('paste', (e) => {
-  if (e.target.closest?.('input, textarea, [contenteditable]') || document.querySelector('dialog[open]')) return;
+  if (!me || e.target.closest?.('input, textarea, [contenteditable]') || document.querySelector('dialog[open]')) return;
   const files = [...(e.clipboardData?.files || [])];
   const text = e.clipboardData?.getData('text/plain') || '';
   if (!files.length && !text.trim()) return;
@@ -595,7 +739,9 @@ function openSettings() {
   $('#nameInput').value = store.name;
   $('#autoSaveInput').checked = store.autoSave;
   $('#notifBtn').hidden = !('Notification' in window) || Notification.permission !== 'default';
+  $('#pwError').textContent = '';
   renderMembers();
+  if (me?.admin) loadUsers();
   $('#settingsDlg').showModal();
 }
 $('#nameInput').addEventListener('change', () => {
@@ -610,7 +756,7 @@ $('#notifBtn').addEventListener('click', async () => { await askNotifications();
 
 function renderMembers() {
   const ul = $('#memberList');
-  if (!members.length) { ul.innerHTML = '<li class="muted">Aucun appareil jumelé pour l\'instant.</li>'; return; }
+  if (!members.length) { ul.innerHTML = '<li class="muted">Aucun appareil pour l\'instant.</li>'; return; }
   ul.innerHTML = members.map((d) => `<li>
     <span>${esc(d.name)}${d.id === store.deviceId ? ' <span class="muted small">(cet appareil)</span>' : ''}</span>
     ${d.id === store.deviceId ? '' : `<button class="btn small danger" data-forget="${esc(d.id)}">Retirer</button>`}
@@ -620,8 +766,55 @@ $('#memberList').addEventListener('click', (e) => {
   const b = e.target.closest('[data-forget]');
   if (!b) return;
   const d = members.find((x) => x.id === b.dataset.forget);
-  if (d && confirm(`Retirer « ${d.name} » ? Il ne pourra plus échanger avec tes appareils.`)) wsSend({ type: 'forget', deviceId: d.id });
+  if (d && confirm(`Retirer « ${d.name} » ? Il sera déconnecté de ton compte.`)) wsSend({ type: 'forget', deviceId: d.id });
 });
+
+$('#pwForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#pwError').textContent = '';
+  try {
+    await api('/api/auth/password', { current: $('#pwCurrent').value, next: $('#pwNext').value });
+    $('#pwCurrent').value = ''; $('#pwNext').value = '';
+    $('#pwForm').closest('details').open = false;
+    toast('Mot de passe changé ✓');
+  } catch (err) {
+    $('#pwError').textContent = err.message;
+  }
+});
+
+$('#logoutBtn').addEventListener('click', async () => {
+  if (!confirm('Se déconnecter ? Cet appareil sera retiré de ton compte.')) return;
+  try { await api('/api/auth/logout', {}); } catch { /* on se déconnecte quand même */ }
+  signedOut();
+});
+
+async function loadUsers() {
+  const ul = $('#userList');
+  try {
+    const { users } = await api('/api/admin/users');
+    ul.innerHTML = users.map((u) => `<li>
+      <span><b>${esc(u.username)}</b> <span class="muted small">${u.admin ? 'admin · ' : ''}${u.devices} appareil${u.devices > 1 ? 's' : ''}</span></span>
+      ${u.me ? '<span class="muted small">(toi)</span>' : `<button class="btn small danger" data-del-user="${esc(u.id)}" data-name="${esc(u.username)}">Supprimer</button>`}
+    </li>`).join('');
+  } catch (err) {
+    ul.innerHTML = `<li class="muted">${esc(err.message)}</li>`;
+  }
+}
+$('#userList').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-del-user]');
+  if (!b || !confirm(`Supprimer le compte « ${b.dataset.name} » ? Ses appareils seront déconnectés et ses envois en attente effacés.`)) return;
+  try { await api(`/api/admin/users/${b.dataset.delUser}`, null, 'DELETE'); loadUsers(); } catch (err) { toast(err.message); }
+});
+
+$('#inviteBtn').addEventListener('click', async () => {
+  try {
+    const { code } = await api('/api/admin/invites', {});
+    $('#inviteUrl').value = `${location.origin}/#invite=${code}`;
+    $('#inviteDlg').showModal();
+    $('#inviteUrl').select();
+  } catch (err) { toast(err.message); }
+});
+$('#inviteCopy').addEventListener('click', () => copyText($('#inviteUrl').value));
 
 // ================================================================ notifications, bannière, toasts
 async function askNotifications() {
@@ -646,7 +839,7 @@ function toast(msg) {
 }
 function showBanner(text, action, onAction) {
   const b = $('#banner');
-  b.innerHTML = `<span>${esc(text)}</span>${action ? `<button class="btn small">${esc(action)}</button>` : ''}`;
+  b.innerHTML = `<span>${esc(text)}</span>${action ? `<button class="btn small soft">${esc(action)}</button>` : ''}`;
   b.querySelector('button')?.addEventListener('click', onAction);
   b.hidden = false;
 }
@@ -672,8 +865,28 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 }
 
 // ================================================================ démarrage
-clearTempFiles();
-render();
-connect();
-loadShare();
-setInterval(() => { if (devices.some((d) => !d.online)) render(); }, 60_000);
+async function boot() {
+  clearTempFiles();
+  let status;
+  try {
+    status = await api('/api/auth/status');
+  } catch {
+    showAuth('login', 'Serveur injoignable. Réessaie dans un instant.');
+    setTimeout(boot, 5000);
+    return;
+  }
+  if (status.user) {
+    if (hashInvite || hashLink) toast('Tu es déjà connecté sur cet appareil');
+    return startApp(status.user);
+  }
+  if (hashLink) {
+    try { return startApp((await api('/api/auth/link', { code: hashLink })).user); } catch (err) {
+      showAuth('link', `${err.message}. Demande un nouveau QR code.`);
+      return;
+    }
+  }
+  if (hashInvite) return showAuth('register');
+  showAuth(status.setup ? 'setup' : 'login');
+}
+boot();
+setInterval(() => { if (me && devices.some((d) => !d.online)) render(); }, 60_000);
