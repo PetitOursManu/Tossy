@@ -31,7 +31,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(handleShare(e.request));
     return;
   }
-  if (e.request.method !== 'GET' || url.pathname.startsWith('/api/') || url.pathname === '/ws') return;
+  if (e.request.method !== 'GET' || url.pathname.startsWith('/api/') || url.pathname.startsWith('/__tossy_share/') || url.pathname === '/ws') return;
 
   // Fichiers versionnés : leur contenu ne change jamais, le cache suffit.
   if (url.pathname.startsWith('/v/')) {

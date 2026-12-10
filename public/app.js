@@ -60,13 +60,17 @@ const ICONS = {
 const KIND_LABEL = { phone: 'Téléphone', tablet: 'Tablette', desktop: 'Ordinateur' };
 
 // ================================================================ identité de l'appareil
+// Dans l'appli Android, la page dispose d'un pont vers Android (enregistrement, partages, notifications).
+const android = window.TossyAndroid || null;
 const ua = navigator.userAgent;
 function guessKind() {
+  if (android) return android.deviceKind();
   if (/iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) return 'tablet';
   if (/Android|iPhone|iPod|Mobile/i.test(ua)) return 'phone';
   return 'desktop';
 }
 function guessName() {
+  if (android) return android.deviceName();
   const os = /Android/i.test(ua) ? 'Android' : /iPhone/i.test(ua) ? 'iPhone' : /iPad/i.test(ua) ? 'iPad'
     : /Windows/i.test(ua) ? 'PC Windows' : /Mac OS X/i.test(ua) ? 'Mac' : /CrOS/i.test(ua) ? 'Chromebook' : /Linux/i.test(ua) ? 'PC Linux' : 'Appareil';
   const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
@@ -196,6 +200,7 @@ function startApp(user) {
   ready();
   me = user;
   stopped = false;
+  android?.sessionChanged?.();
   $('#authView').hidden = true;
   $('#appView').hidden = false;
   renderAccount();
@@ -417,6 +422,10 @@ function onDrop(d) {
 }
 
 function download(t) {
+  if (android) {
+    androidSave(t);
+    return;
+  }
   const a = document.createElement('a');
   a.href = t.url;
   a.download = t.name || 'fichier';
@@ -428,7 +437,38 @@ function download(t) {
   scheduleRender();
 }
 
+// Enregistre un fichier reçu dans Téléchargements/Tossy (appli Android).
+async function androidSave(t, open = false) {
+  t.saved = true;
+  if (t.dropId && t.dir === 'in') markSeen(t.dropId);
+  scheduleRender();
+  try {
+    if (!t.local) {
+      android.downloadUrl(new URL(t.url, location.href).href, t.name || 'fichier', '');
+      return;
+    }
+    const blob = await (await fetch(t.url)).blob();
+    const id = android.beginFile(t.name || 'fichier', blob.type || 'application/octet-stream');
+    if (!id) throw new Error('écriture impossible');
+    const CHUNK = 768 * 1024;
+    for (let o = 0; o < blob.size; o += CHUNK) {
+      const buf = new Uint8Array(await blob.slice(o, o + CHUNK).arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      if (!android.writeChunk(id, btoa(bin))) throw new Error('écriture impossible');
+    }
+    android.endFile(id, open);
+  } catch (err) {
+    toast(`Enregistrement impossible : ${err.message}`);
+  }
+}
+
 async function copyText(text, silent) {
+  if (android) {
+    android.copy(text);
+    toast(silent ? 'Texte reçu et copié dans le presse-papiers ✓' : 'Copié ✓');
+    return;
+  }
   try {
     await navigator.clipboard.writeText(text);
     toast(silent ? 'Texte reçu et copié dans le presse-papiers ✓' : 'Copié ✓');
@@ -488,15 +528,36 @@ async function sendAnything(files, text, dev) {
 
 // ================================================================ menu « Partager » (Android)
 async function loadShare() {
-  if (!new URLSearchParams(location.search).has('share')) return;
-  history.replaceState(null, '', '/');
-  const shares = await takeShares().catch(() => []);
-  const files = shares.flatMap((s) => s.files || []);
-  const text = shares.map((s) => s.text).filter(Boolean).join('\n');
+  let files = [];
+  let text = '';
+  if (android) {
+    // Partage reçu par l'appli : liste via le pont, contenu servi par l'appli à /__tossy_share/<id>.
+    const s = JSON.parse(android.takeShare() || 'null');
+    if (!s) return;
+    try {
+      files = await Promise.all(s.files.map(async (f) => {
+        const r = await fetch(`/__tossy_share/${encodeURIComponent(f.id)}`);
+        if (!r.ok) throw new Error(f.name);
+        return new File([await r.blob()], f.name, { type: f.mime });
+      }));
+    } catch (err) {
+      toast(`Lecture impossible : ${err.message}`);
+      return;
+    }
+    text = s.text || '';
+  } else {
+    if (!new URLSearchParams(location.search).has('share')) return;
+    history.replaceState(null, '', '/');
+    const shares = await takeShares().catch(() => []);
+    files = shares.flatMap((sh) => sh.files || []);
+    text = shares.map((sh) => sh.text).filter(Boolean).join('\n');
+  }
   if (!files.length && !text) return;
   pendingShare = { files, text };
   if (devicesKnown) flushShare();
 }
+
+window.tossyAndroidShare = () => { if (me) loadShare(); };
 
 async function flushShare() {
   const s = pendingShare;
@@ -579,7 +640,9 @@ function render() {
     : '';
   $('#devices').hidden = !has;
   const mobile = store.kind !== 'desktop';
-  $('#hint').innerHTML = mobile
+  $('#hint').innerHTML = android
+    ? 'Depuis n\'importe quelle appli, fais <b>Partager → Tossy</b>.'
+    : mobile
     ? 'Depuis n\'importe quelle appli, fais <b>Partager → Tossy</b> (installe l\'appli d\'abord).'
     : 'Glisse des fichiers ici, colle avec <kbd>Ctrl+V</kbd>, ou fais <b>Partager → Tossy</b> sur Android.';
   $('#hint').hidden = !has;
@@ -626,7 +689,7 @@ function renderTransfers() {
     if (isText) {
       acts = `<button class="btn" data-copy="${t.id}">Copier</button>${isUrl(t.text) ? `<a class="btn dark" href="${esc(t.text.trim())}" target="_blank" rel="noopener noreferrer">Ouvrir</a>` : ''}`;
     } else if (t.dir === 'in' && t.url && t.status === 'done') {
-      acts = `<a class="btn ${t.saved ? '' : 'primary'}" href="${esc(t.url)}" download="${esc(t.name)}">${t.saved ? 'Enregistrer à nouveau' : 'Enregistrer'}</a>${t.local ? `<a class="btn dark" href="${esc(t.url)}" target="_blank" rel="noopener">Ouvrir</a>` : ''}`;
+      acts = `<a class="btn ${t.saved ? '' : 'primary'}" href="${esc(t.url)}" download="${esc(t.name)}">${t.saved ? 'Enregistrer à nouveau' : 'Enregistrer'}</a>${t.local ? `<a class="btn dark" href="${esc(t.url)}" target="_blank" rel="noopener" data-open="${t.id}">Ouvrir</a>` : ''}`;
     }
     return `<li class="tr ${t.dir}${isText ? ' text' : ''}">
       <div class="tr-row">
@@ -646,9 +709,21 @@ function renderTransfers() {
 $('#transfers').addEventListener('click', (e) => {
   const c = e.target.closest('[data-copy]');
   if (c) copyText(transfers.find((t) => t.id === c.dataset.copy)?.text || '');
+  const o = e.target.closest('[data-open]');
+  if (o && android) {
+    e.preventDefault();
+    const t = transfers.find((x) => x.id === o.dataset.open);
+    if (t) androidSave(t, true);
+    return;
+  }
   const a = e.target.closest('a[download]');
   if (a) {
     const t = transfers.find((x) => x.url === a.getAttribute('href'));
+    if (android) {
+      e.preventDefault();
+      if (t) androidSave(t);
+      return;
+    }
     if (t) { t.saved = true; if (t.dropId) markSeen(t.dropId); scheduleRender(); }
   }
 });
@@ -758,6 +833,8 @@ $('#settingsDlg .tabs').addEventListener('click', (e) => {
 });
 
 function openSettings(tab) {
+  $('#androidGroup').hidden = !android;
+  if (android) $('#serverName').textContent = android.server().replace(/^https:\/\//, '');
   $('#nameInput').value = store.name;
   $('#autoSaveInput').checked = store.autoSave;
   renderNotif();
@@ -779,11 +856,11 @@ function renderAccount() {
 
 function renderNotif() {
   const supported = 'Notification' in window;
-  const perm = supported ? Notification.permission : 'unsupported';
+  const perm = android ? android.notifState() : supported ? Notification.permission : 'unsupported';
   $('#notifBtn').hidden = perm !== 'default';
   $('#notifState').textContent = {
     granted: 'Activées : tu es prévenu quand quelque chose arrive.',
-    denied: 'Bloquées dans les réglages du navigateur.',
+    denied: android ? 'Bloquées dans les réglages d\'Android (Applis → Tossy).' : 'Bloquées dans les réglages du navigateur.',
     default: 'Être prévenu quand quelque chose arrive.',
     unsupported: 'Non disponibles sur ce navigateur.',
   }[perm];
@@ -797,6 +874,7 @@ $('#nameInput').addEventListener('change', () => {
   render();
 });
 $('#autoSaveInput').addEventListener('change', () => { store.autoSave = $('#autoSaveInput').checked; save(); });
+$('#changeServerBtn').addEventListener('click', () => android?.changeServer());
 $('#notifBtn').addEventListener('click', async () => { await askNotifications(); renderNotif(); });
 
 function renderMembers() {
@@ -870,11 +948,17 @@ $('#inviteBtn').addEventListener('click', async () => {
 $('#inviteCopy').addEventListener('click', () => copyText($('#inviteUrl').value));
 
 // ================================================================ notifications, bannière, toasts
+window.tossyAndroidNotif = () => renderNotif();
 async function askNotifications() {
+  if (android) {
+    if (android.notifState() === 'default') android.requestNotifications();
+    return;
+  }
   if (!('Notification' in window) || Notification.permission !== 'default') return;
   try { await Notification.requestPermission(); } catch { /* refusé */ }
 }
 async function notify(title, body) {
+  if (android) { android.notify(title, body); return; }
   if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
   try {
     const reg = await navigator.serviceWorker?.getRegistration();

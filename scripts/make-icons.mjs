@@ -71,3 +71,20 @@ const mark = whiteMark(logo);
 await (await fullBleed(mark, colors, 512, 0.84)).toFile(OUT + 'icon-maskable-512.png');
 await (await fullBleed(mark, colors, 180, 1)).toFile(OUT + 'apple-touch-180.png');
 console.log('Icônes générées dans', OUT);
+
+// Appli Android : icône adaptative (fond dégradé + dessin blanc, aussi utilisé pour l'icône
+// monochrome des thèmes Android 13+) et logo de l'écran d'accueil.
+const RES = fileURLToPath(new URL('../android/app/src/main/res/', import.meta.url));
+const DENSITIES = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+for (const [name, k] of Object.entries(DENSITIES)) {
+  const size = Math.round(108 * k), inner = Math.round(size * 0.7), off = Math.round((size - inner) / 2);
+  const dir = `${RES}mipmap-${name}/`;
+  await mkdir(dir, { recursive: true });
+  const scaled = await sharp(mark.data, { raw: mark.info }).resize(inner, inner).png().toBuffer();
+  await sharp({ create: { width: size, height: size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input: scaled, left: off, top: off }]).png().toFile(dir + 'ic_launcher_foreground.png');
+  await gradient(size, colors).png().toFile(dir + 'ic_launcher_background.png');
+}
+await mkdir(RES + 'drawable-nodpi/', { recursive: true });
+await raw().resize(288, 288).png().toFile(RES + 'drawable-nodpi/logo.png');
+console.log('Icônes Android générées dans', RES);

@@ -16,6 +16,7 @@
 - [Fonctionnalités](#fonctionnalités)
 - [Utilisation](#utilisation)
 - [Comment ça marche](#comment-ça-marche)
+- [Appli Android](#appli-android)
 - [Déployer sur Coolify](#déployer-sur-coolify)
 - [Autres déploiements](#autres-déploiements)
 - [Configuration](#configuration)
@@ -74,7 +75,12 @@ Dans ⚙️ Réglages → *Comptes* (visible seulement par l'administrateur), **
 
 ### 4. Installer Tossy sur Android (pour le menu Partager)
 
-Dans Chrome, ouvre Tossy puis touche **« Installer »** en haut de la page (ou menu ⋮ → *Ajouter à l'écran d'accueil* → *Installer*). Tossy apparaît alors dans le menu **Partager** de toutes les applis.
+Deux possibilités :
+
+- **L'appli Android** (recommandé) : voir [Appli Android](#appli-android).
+- **L'appli web** : dans Chrome, ouvre Tossy puis touche **« Installer »** en haut de la page (ou menu ⋮ → *Ajouter à l'écran d'accueil* → *Installer*).
+
+Dans les deux cas, Tossy apparaît dans le menu **Partager** de toutes les applis. N'installe pas les deux, sinon Tossy apparaît deux fois dans ce menu.
 
 ### 5. Envoyer
 
@@ -89,7 +95,12 @@ Les fichiers sont **enregistrés automatiquement** dans le dossier Téléchargem
 
 ### Réglages (⚙️)
 
-Renommer l'appareil, activer les notifications, couper l'enregistrement automatique, **retirer un appareil** (téléphone perdu, PC qu'on ne veut plus : il est aussitôt déconnecté du compte), changer de mot de passe, se déconnecter.
+Rangés en onglets :
+
+- **Général** : nom de l'appareil, enregistrement automatique, notifications (et, dans l'appli Android, l'adresse du serveur).
+- **Appareils** : tous les appareils du compte. **Retirer** un appareil (téléphone perdu, PC qu'on ne veut plus) le déconnecte aussitôt du compte.
+- **Compte** : changer de mot de passe, se déconnecter.
+- **Membres** (administrateur) : comptes et liens d'invitation.
 
 ## Comment ça marche
 
@@ -111,6 +122,34 @@ Renommer l'appareil, activer les notifications, couper l'enregistrement automati
 3. Si la connexion directe n'aboutit pas en 10 secondes (réseau d'entreprise strict…) ou si le destinataire est hors ligne, le fichier est **déposé sur le serveur**. Il est supprimé dès qu'il a été récupéré, ou au bout de 24 h.
 
 Le serveur ne voit donc passer **que** les fichiers relayés, jamais les transferts directs.
+
+## Appli Android
+
+Le dossier [`android/`](android) contient une appli Android native (Kotlin). Elle affiche l'interface de ton serveur Tossy, la même que dans le navigateur, et ajoute ce qu'un site ne peut pas faire seul :
+
+- **Partager → Tossy** depuis n'importe quelle appli, pour des fichiers, des liens ou du texte ;
+- **enregistrement des fichiers reçus** dans *Téléchargements/Tossy* ;
+- **notifications** quand quelque chose arrive pendant que l'appli est en arrière-plan ;
+- le **nom du téléphone** est repris automatiquement.
+
+Au premier lancement, l'appli demande l'**adresse de ton serveur** (par exemple `tossy.example.com`). Aucune adresse n'est inscrite dans le code : la même appli fonctionne avec n'importe quel serveur Tossy. L'adresse se change ensuite dans ⚙️ Réglages → *Général* → *Appli Android*.
+
+### Compiler l'APK
+
+Il faut Android Studio, ou le SDK Android avec un JDK 17 ou plus récent.
+
+```powershell
+cd android
+.\gradlew.bat assembleRelease
+```
+
+L'APK est créé dans `android/app/build/outputs/apk/release/app-release.apk` (environ 350 Ko). Il est signé avec la clé de débogage d'Android Studio : parfait pour l'installer toi-même, mais pas pour le Play Store.
+
+### Installer sur le téléphone
+
+Copie l'APK sur le téléphone et ouvre-le. Android demande d'autoriser l'installation depuis cette source (Chrome, Fichiers…) : accepte pour cette fois. Ou, avec le téléphone branché en mode débogage USB : `adb install app-release.apk`.
+
+Si tu avais installé l'appli web (via Chrome), désinstalle-la pour ne pas avoir deux Tossy dans le menu Partager.
 
 ## Déployer sur Coolify
 
@@ -227,6 +266,7 @@ public/icons/             Icônes générées
 assets/logo-source.webp   Logo d'origine
 scripts/make-icons.mjs    Générateur d'icônes
 Dockerfile                Image de production (utilisée par Coolify)
+android/                  Appli Android (Kotlin) : WebView de l'interface + partage, téléchargements, notifications
 ```
 
 ## Sécurité
@@ -235,6 +275,8 @@ Dockerfile                Image de production (utilisée par Coolify)
 - Après 20 essais ratés (mot de passe, code, invitation) en un quart d'heure, une adresse IP est bloquée temporairement.
 - Toute l'API, le WebSocket et les téléchargements exigent une session. Le WebSocket refuse les connexions venant d'un autre site.
 - Un compte ne peut ni voir les appareils d'un autre compte, ni leur envoyer quoi que ce soit.
+- Les fichiers de l'appli sont servis sous une adresse versionnée (`/v/<empreinte>/…`) : un cache (navigateur, Cloudflare…) ne peut plus mélanger une page récente avec un ancien script.
+- Appli Android : la page ne peut appeler les fonctions d'Android que si elle vient du serveur choisi, et les liens vers d'autres sites s'ouvrent dans le navigateur.
 
 ## Limites et pistes
 
