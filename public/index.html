@@ -11,11 +11,44 @@
   <link rel="icon" href="/icons/favicon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-180.png">
   <link rel="stylesheet" href="/styles.css">
+  <script>
+    // Filet de sécurité : si l'appli ne démarre pas, on le dit au lieu d'afficher une page vide.
+    (function () {
+      var errors = [];
+      function msg(e) { return (e && (e.message || e.reason && (e.reason.message || e.reason))) || String(e); }
+      window.addEventListener('error', function (e) { errors.push(e.message || (e.target && e.target.src ? 'Chargement impossible : ' + e.target.src : 'erreur')); }, true);
+      window.addEventListener('unhandledrejection', function (e) { errors.push(msg(e)); });
+      window.tossyFail = function (extra) {
+        var box = document.getElementById('splashMsg');
+        if (!box || window.tossyBooted) return;
+        document.getElementById('splash').classList.add('failed');
+        box.textContent = (extra || 'Tossy n’arrive pas à démarrer.') + (errors.length ? ' (' + errors.slice(-2).join(' · ') + ')' : '');
+      };
+      window.tossyRepair = function () {
+        var jobs = [];
+        if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); }));
+        if (window.caches) jobs.push(caches.keys().then(function (k) { return Promise.all(k.map(function (x) { return caches.delete(x); })); }));
+        Promise.all(jobs).catch(function () {}).then(function () { location.replace('/?r=' + Date.now()); });
+      };
+      setTimeout(function () { window.tossyFail(); }, 9000);
+    })();
+  </script>
+  <script nomodule>window.addEventListener('load', function () { window.tossyFail('Ton navigateur est trop ancien pour Tossy : mets-le à jour (Chrome, Firefox, Safari, Samsung Internet…).'); });</script>
   <script src="/vendor/qrcode.js" defer></script>
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <div class="glow" aria-hidden="true"><i></i><i></i></div>
+  <div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <div id="splash" class="splash">
+    <img src="/icons/icon-192.png" alt="" width="72" height="72">
+    <p class="splash-load">Chargement…</p>
+    <p id="splashMsg" class="splash-msg"></p>
+    <div class="splash-acts">
+      <button class="btn primary" onclick="location.reload()">Recharger</button>
+      <button class="btn soft" onclick="tossyRepair()">Réparer et recharger</button>
+    </div>
+  </div>
 
   <!-- ================= Connexion ================= -->
   <main id="authView" class="auth" hidden>
@@ -161,39 +194,71 @@
     <form method="dialog" class="dlg-close"><button aria-label="Fermer">✕</button></form>
     <h2>Réglages</h2>
 
-    <h3>Cet appareil</h3>
-    <label class="field">
-      <span>Nom</span>
-      <input id="nameInput" maxlength="40">
-    </label>
-    <label class="check">
-      <input type="checkbox" id="autoSaveInput">
-      <span>Enregistrer automatiquement les fichiers reçus</span>
-    </label>
-    <button id="notifBtn" class="btn soft small" hidden>Activer les notifications</button>
-
-    <h3>Mes appareils</h3>
-    <ul id="memberList" class="list"></ul>
-    <p class="muted small">Retirer un appareil le déconnecte de ton compte. Pour le remettre, il faudra se reconnecter dessus.</p>
-
-    <h3>Mon compte</h3>
-    <p class="account-line">Connecté en tant que <b id="accountName"></b></p>
-    <details class="pw-change">
-      <summary>Changer de mot de passe</summary>
-      <form id="pwForm">
-        <label class="field"><span>Mot de passe actuel</span><input type="password" id="pwCurrent" autocomplete="current-password"></label>
-        <label class="field"><span>Nouveau mot de passe</span><input type="password" id="pwNext" autocomplete="new-password" placeholder="au moins 8 caractères"></label>
-        <p class="error" id="pwError"></p>
-        <button class="btn primary small">Enregistrer</button>
-      </form>
-    </details>
-    <button id="logoutBtn" class="btn danger small">Se déconnecter de cet appareil</button>
-
-    <div id="adminBox" hidden>
-      <h3>Comptes</h3>
-      <ul id="userList" class="list"></ul>
-      <button id="inviteBtn" class="btn soft small">+ Créer un lien d'invitation</button>
+    <div class="tabs" role="tablist" aria-label="Catégories de réglages">
+      <button role="tab" class="tab" data-tab="device" aria-selected="true">Général</button>
+      <button role="tab" class="tab" data-tab="devices" aria-selected="false">Appareils</button>
+      <button role="tab" class="tab" data-tab="account" aria-selected="false">Compte</button>
+      <button role="tab" class="tab" data-tab="members" aria-selected="false" id="membersTab" hidden>Membres</button>
     </div>
+
+    <!-- Cet appareil -->
+    <section class="panel" data-panel="device" role="tabpanel">
+      <p class="group-title first">Cet appareil</p>
+      <div class="group">
+        <label class="row-item stack">
+          <span class="ri-text"><span class="ri-title">Nom de l'appareil</span><span class="ri-sub">C'est ce nom que verront tes autres appareils.</span></span>
+          <input id="nameInput" class="ri-input" maxlength="40">
+        </label>
+      </div>
+      <p class="group-title">Réception</p>
+      <div class="group">
+        <label class="row-item">
+          <span class="ri-text"><span class="ri-title">Enregistrer automatiquement</span><span class="ri-sub">Les fichiers reçus sont téléchargés dès leur arrivée.</span></span>
+          <input type="checkbox" class="switch" id="autoSaveInput">
+        </label>
+        <div class="row-item">
+          <span class="ri-text"><span class="ri-title">Notifications</span><span class="ri-sub" id="notifState"></span></span>
+          <button id="notifBtn" class="btn soft small" hidden>Activer</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Appareils du compte -->
+    <section class="panel" data-panel="devices" role="tabpanel" hidden>
+      <div class="group" id="memberList"></div>
+      <button class="btn soft block-sm" data-link>+ Ajouter un appareil</button>
+      <p class="muted small note">Retirer un appareil le déconnecte de ton compte. Pour le remettre, il faudra se reconnecter dessus.</p>
+    </section>
+
+    <!-- Compte -->
+    <section class="panel" data-panel="account" role="tabpanel" hidden>
+      <div class="group">
+        <div class="row-item">
+          <span class="avatar" id="accountAvatar"></span>
+          <span class="ri-text"><span class="ri-title" id="accountName"></span><span class="ri-sub" id="accountRole"></span></span>
+        </div>
+      </div>
+      <p class="group-title">Sécurité</p>
+      <div class="group">
+        <details class="pw-change">
+          <summary class="row-item"><span class="ri-text"><span class="ri-title">Changer de mot de passe</span><span class="ri-sub">Tes autres appareils restent connectés.</span></span><span class="chev" aria-hidden="true">›</span></summary>
+          <form id="pwForm" class="pw-form">
+            <label class="field"><span>Mot de passe actuel</span><input type="password" id="pwCurrent" autocomplete="current-password"></label>
+            <label class="field"><span>Nouveau mot de passe</span><input type="password" id="pwNext" autocomplete="new-password" placeholder="au moins 8 caractères"></label>
+            <p class="error" id="pwError"></p>
+            <button class="btn primary small">Enregistrer</button>
+          </form>
+        </details>
+      </div>
+      <button id="logoutBtn" class="btn danger block-sm">Se déconnecter de cet appareil</button>
+    </section>
+
+    <!-- Membres (admin) -->
+    <section class="panel" data-panel="members" role="tabpanel" hidden>
+      <div class="group" id="userList"></div>
+      <button id="inviteBtn" class="btn primary block-sm">+ Inviter quelqu'un</button>
+      <p class="muted small note">Chaque personne invitée a son propre compte et ne voit que ses appareils. Un lien d'invitation sert une seule fois et expire dans 7 jours.</p>
+    </section>
   </dialog>
 
   <div id="toasts" class="toasts" aria-live="polite"></div>

@@ -26,12 +26,16 @@ const timeAgo = (t) => {
 const isUrl = (t) => /^https?:\/\/\S+$/i.test(t.trim());
 
 async function api(url, body, method) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000);
   const r = await fetch(url, {
     method: method || (body ? 'POST' : 'GET'),
     headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
     credentials: 'same-origin',
-  });
+    signal: ctrl.signal,
+  }).catch((e) => { throw new Error(e.name === 'AbortError' ? 'Le serveur ne répond pas' : 'Serveur injoignable'); })
+    .finally(() => clearTimeout(timer));
   let data = {};
   try { data = await r.json(); } catch { /* vide */ }
   if (!r.ok) throw Object.assign(new Error(data.error || `Erreur ${r.status}`), { status: r.status });
@@ -73,7 +77,7 @@ function guessName() {
 const LS_KEY = 'tossy:v1';
 const store = (() => {
   let s = {};
-  try { s = JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch { /* vide */ }
+  try { s = JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch { /* vide ou inaccessible */ }
   s.deviceId ||= rid(16);
   s.name ||= guessName();
   s.kind ||= guessKind();
@@ -82,7 +86,7 @@ const store = (() => {
   delete s.groupId; // ancienne version (jumelage sans compte)
   return s;
 })();
-const save = () => localStorage.setItem(LS_KEY, JSON.stringify(store));
+const save = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch { /* stockage indisponible (navigation privée…) */ } };
 save();
 
 // ================================================================ état
@@ -103,6 +107,7 @@ const hashParams = new URLSearchParams(location.hash.slice(1));
 const hashLink = hashParams.get('link') || hashParams.get('pair');
 const hashInvite = hashParams.get('invite');
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+if (new URLSearchParams(location.search).has('r')) history.replaceState(null, '', '/'); // après « Réparer et recharger »
 
 // ================================================================ connexion au compte
 let authMode = 'login';
@@ -126,7 +131,13 @@ const AUTH_MODES = {
   },
 };
 
+function ready() {
+  window.tossyBooted = true;
+  $('#splash').hidden = true;
+}
+
 function showAuth(mode, error) {
+  ready();
   authMode = mode;
   const m = AUTH_MODES[mode];
   $('#appView').hidden = true;
@@ -182,12 +193,12 @@ $('#pwToggle').addEventListener('click', () => {
 });
 
 function startApp(user) {
+  ready();
   me = user;
   stopped = false;
   $('#authView').hidden = true;
   $('#appView').hidden = false;
-  $('#accountName').textContent = user.username;
-  $('#adminBox').hidden = !user.admin;
+  renderAccount();
   api('/api/config').then((c) => {
     if (c.iceServers) iceServers = c.iceServers;
     if (c.maxDropBytes) maxDropBytes = c.maxDropBytes;
@@ -238,7 +249,7 @@ function onServer(m) {
   switch (m.type) {
     case 'welcome':
       if (m.iceServers) iceServers = m.iceServers;
-      if (m.user) { me = m.user; $('#adminBox').hidden = !me.admin; }
+      if (m.user) { me = m.user; renderAccount(); }
       setConnected(true);
       break;
     case 'devices':
@@ -733,17 +744,51 @@ document.addEventListener('paste', (e) => {
 
 // ================================================================ réglages
 $('#settingsBtn').innerHTML = ICONS.gear;
-$('#settingsBtn').addEventListener('click', openSettings);
-$('#meBtn').addEventListener('click', openSettings);
-function openSettings() {
+$('#settingsBtn').addEventListener('click', () => openSettings('device'));
+$('#meBtn').addEventListener('click', () => openSettings('device'));
+
+function showTab(name) {
+  document.querySelectorAll('#settingsDlg .tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+  document.querySelectorAll('#settingsDlg .panel').forEach((p) => { p.hidden = p.dataset.panel !== name; });
+  if (name === 'members') loadUsers();
+}
+$('#settingsDlg .tabs').addEventListener('click', (e) => {
+  const t = e.target.closest('.tab');
+  if (t) showTab(t.dataset.tab);
+});
+
+function openSettings(tab) {
   $('#nameInput').value = store.name;
   $('#autoSaveInput').checked = store.autoSave;
-  $('#notifBtn').hidden = !('Notification' in window) || Notification.permission !== 'default';
+  renderNotif();
   $('#pwError').textContent = '';
+  $('#pwForm').closest('details').open = false;
+  renderAccount();
   renderMembers();
-  if (me?.admin) loadUsers();
+  showTab(tab);
   $('#settingsDlg').showModal();
 }
+
+function renderAccount() {
+  if (!me) return;
+  $('#accountName').textContent = me.username;
+  $('#accountAvatar').textContent = (me.username[0] || '?').toUpperCase();
+  $('#accountRole').textContent = me.admin ? 'Administrateur de ce Tossy' : 'Membre';
+  $('#membersTab').hidden = !me.admin;
+}
+
+function renderNotif() {
+  const supported = 'Notification' in window;
+  const perm = supported ? Notification.permission : 'unsupported';
+  $('#notifBtn').hidden = perm !== 'default';
+  $('#notifState').textContent = {
+    granted: 'Activées : tu es prévenu quand quelque chose arrive.',
+    denied: 'Bloquées dans les réglages du navigateur.',
+    default: 'Être prévenu quand quelque chose arrive.',
+    unsupported: 'Non disponibles sur ce navigateur.',
+  }[perm];
+}
+
 $('#nameInput').addEventListener('change', () => {
   const name = $('#nameInput').value.trim().slice(0, 40);
   if (!name) return;
@@ -752,15 +797,21 @@ $('#nameInput').addEventListener('change', () => {
   render();
 });
 $('#autoSaveInput').addEventListener('change', () => { store.autoSave = $('#autoSaveInput').checked; save(); });
-$('#notifBtn').addEventListener('click', async () => { await askNotifications(); $('#notifBtn').hidden = true; });
+$('#notifBtn').addEventListener('click', async () => { await askNotifications(); renderNotif(); });
 
 function renderMembers() {
-  const ul = $('#memberList');
-  if (!members.length) { ul.innerHTML = '<li class="muted">Aucun appareil pour l\'instant.</li>'; return; }
-  ul.innerHTML = members.map((d) => `<li>
-    <span>${esc(d.name)}${d.id === store.deviceId ? ' <span class="muted small">(cet appareil)</span>' : ''}</span>
-    ${d.id === store.deviceId ? '' : `<button class="btn small danger" data-forget="${esc(d.id)}">Retirer</button>`}
-  </li>`).join('');
+  const box = $('#memberList');
+  if (!members.length) { box.innerHTML = '<div class="row-item"><span class="ri-sub">Aucun appareil pour l\'instant.</span></div>'; return; }
+  const sorted = [...members].sort((a, b) => (b.id === store.deviceId) - (a.id === store.deviceId) || b.online - a.online);
+  box.innerHTML = sorted.map((d) => {
+    const self = d.id === store.deviceId;
+    const state = self ? 'Cet appareil' : d.online ? 'En ligne' : timeAgo(d.lastSeen).replace(/^./, (c) => c.toUpperCase());
+    return `<div class="row-item${d.online || self ? ' online' : ''}">
+      <span class="mini-tile">${ICONS[d.kind] || ICONS.desktop}</span>
+      <span class="ri-text"><span class="ri-title">${esc(d.name)}</span><span class="ri-sub">${esc(state)}</span></span>
+      ${self ? '' : `<button class="btn small danger" data-forget="${esc(d.id)}">Retirer</button>`}
+    </div>`;
+  }).join('');
 }
 $('#memberList').addEventListener('click', (e) => {
   const b = e.target.closest('[data-forget]');
@@ -789,15 +840,17 @@ $('#logoutBtn').addEventListener('click', async () => {
 });
 
 async function loadUsers() {
-  const ul = $('#userList');
+  const box = $('#userList');
   try {
     const { users } = await api('/api/admin/users');
-    ul.innerHTML = users.map((u) => `<li>
-      <span><b>${esc(u.username)}</b> <span class="muted small">${u.admin ? 'admin · ' : ''}${u.devices} appareil${u.devices > 1 ? 's' : ''}</span></span>
-      ${u.me ? '<span class="muted small">(toi)</span>' : `<button class="btn small danger" data-del-user="${esc(u.id)}" data-name="${esc(u.username)}">Supprimer</button>`}
-    </li>`).join('');
+    box.innerHTML = users.map((u) => `<div class="row-item">
+      <span class="avatar small">${esc((u.username[0] || '?').toUpperCase())}</span>
+      <span class="ri-text"><span class="ri-title">${esc(u.username)}${u.me ? ' <span class="tag">toi</span>' : ''}</span>
+        <span class="ri-sub">${u.admin ? 'Administrateur · ' : ''}${u.devices} appareil${u.devices > 1 ? 's' : ''}</span></span>
+      ${u.me ? '' : `<button class="btn small danger" data-del-user="${esc(u.id)}" data-name="${esc(u.username)}">Supprimer</button>`}
+    </div>`).join('');
   } catch (err) {
-    ul.innerHTML = `<li class="muted">${esc(err.message)}</li>`;
+    box.innerHTML = `<div class="row-item"><span class="ri-sub">${esc(err.message)}</span></div>`;
   }
 }
 $('#userList').addEventListener('click', async (e) => {
@@ -864,6 +917,10 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('SW', e));
 }
 
+// ================================================================ en-tête
+const onScroll = () => $('.top').classList.toggle('scrolled', window.scrollY > 4);
+window.addEventListener('scroll', onScroll, { passive: true });
+
 // ================================================================ démarrage
 async function boot() {
   clearTempFiles();
@@ -888,5 +945,5 @@ async function boot() {
   if (hashInvite) return showAuth('register');
   showAuth(status.setup ? 'setup' : 'login');
 }
-boot();
+boot().catch((err) => { console.error(err); window.tossyFail?.(`Erreur au démarrage : ${err.message}`); });
 setInterval(() => { if (me && devices.some((d) => !d.online)) render(); }, 60_000);
