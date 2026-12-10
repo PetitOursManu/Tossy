@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tossy</title>
+  <meta name="description" content="Envoie tes fichiers d'un appareil à l'autre, en local ou à distance.">
+  <meta name="theme-color" content="#ff5a4e">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/vendor/qrcode.js" defer></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="/icons/icon.svg" alt="" width="32" height="32">
+      <span>Tossy</span>
+    </div>
+    <div class="top-actions">
+      <button id="installBtn" class="btn ghost small" hidden>Installer</button>
+      <button id="meBtn" class="me" title="Cet appareil">
+        <span id="statusDot" class="dot"></span>
+        <span id="meName"></span>
+      </button>
+      <button id="settingsBtn" class="icon-btn" aria-label="Réglages"></button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <main>
+    <section id="onboarding" class="onboarding" hidden>
+      <div class="hero-art" aria-hidden="true"></div>
+      <h1>Jumelle ton premier appareil</h1>
+      <p>Ouvre Tossy sur ton autre appareil (téléphone, PC du boulot…), puis scanne le QR code ou tape le code. C'est à faire une seule fois.</p>
+      <div class="row">
+        <button class="btn primary" data-pair="show">Afficher un code</button>
+        <button class="btn" data-pair="enter">J'ai un code</button>
+      </div>
+    </section>
+
+    <section id="devicesSection" hidden>
+      <div class="section-head">
+        <h2>Mes appareils</h2>
+        <button class="btn ghost small" data-pair="show">+ Ajouter</button>
+      </div>
+      <div id="devices" class="devices"></div>
+      <p class="hint" id="hint"></p>
+    </section>
+
+    <section id="activitySection" hidden>
+      <div class="section-head">
+        <h2>Activité</h2>
+        <button id="clearBtn" class="btn ghost small">Effacer</button>
+      </div>
+      <ul id="transfers" class="transfers"></ul>
+    </section>
+  </main>
+
+  <input type="file" id="filePick" multiple hidden>
+
+  <div id="dropOverlay" class="drop-overlay" hidden>
+    <p id="dropTitle">Lâche pour envoyer</p>
+    <div id="dropTargets" class="drop-targets"></div>
+  </div>
+
+  <dialog id="pairDlg" class="dlg">
+    <form method="dialog" class="dlg-close"><button aria-label="Fermer">✕</button></form>
+    <h2>Ajouter un appareil</h2>
+    <div class="pair-grid">
+      <div class="pair-panel" id="pairShow">
+        <h3>Scanne ce code avec l'autre appareil</h3>
+        <div id="qr" class="qr"></div>
+        <p class="code" id="pairCode">······</p>
+        <p class="muted small" id="pairInfo"></p>
+      </div>
+      <div class="pair-panel" id="pairEnter">
+        <h3>…ou tape le code affiché sur l'autre appareil</h3>
+        <form id="pairForm" class="pair-form">
+          <input id="pairInput" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="ABC123" aria-label="Code d'appairage">
+          <button class="btn primary">Jumeler</button>
+        </form>
+        <p class="error" id="pairError"></p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="pickDlg" class="dlg">
+    <form method="dialog" class="dlg-close"><button aria-label="Fermer">✕</button></form>
+    <h2>Envoyer vers…</h2>
+    <p class="muted small" id="pickWhat"></p>
+    <div id="pickList" class="pick-list"></div>
+  </dialog>
+
+  <dialog id="textDlg" class="dlg">
+    <form method="dialog" class="dlg-close"><button aria-label="Fermer">✕</button></form>
+    <h2 id="textTitle">Envoyer un texte</h2>
+    <form id="textForm">
+      <textarea id="textInput" rows="5" placeholder="Un lien, une note, un code…"></textarea>
+      <div class="row end"><button class="btn primary">Envoyer</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="settingsDlg" class="dlg">
+    <form method="dialog" class="dlg-close"><button aria-label="Fermer">✕</button></form>
+    <h2>Réglages</h2>
+    <label class="field">
+      <span>Nom de cet appareil</span>
+      <input id="nameInput" maxlength="40">
+    </label>
+    <label class="check">
+      <input type="checkbox" id="autoSaveInput">
+      <span>Enregistrer automatiquement les fichiers reçus</span>
+    </label>
+    <button id="notifBtn" class="btn small" hidden>Activer les notifications</button>
+    <h3>Appareils jumelés</h3>
+    <ul id="memberList" class="member-list"></ul>
+    <p class="muted small">Retirer un appareil l'empêche définitivement d'envoyer ou de recevoir. Pour le remettre, il faudra le jumeler à nouveau.</p>
+  </dialog>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>
