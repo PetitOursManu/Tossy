@@ -337,7 +337,7 @@ const COMMON_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy':
 async function serveIndex(req, res) {
   const build = currentBuild();
   const html = (await fsp.readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8'))
-    .replace(/(href|src)="\/(styles\.css|app\.js|vendor\/qrcode\.js)"/g, `$1="/v/${build}/$2"`)
+    .replace(/(href|src)="\/(styles\.css|app\.js|vendor\/qrcode\.js|icons\/[\w.-]+\.png)"/g, `$1="/v/${build}/$2"`)
     .replace('<head>', `<head>\n  <meta name="tossy-build" content="${build}">`);
   const body = Buffer.from(html);
   res.writeHead(200, {
