@@ -134,7 +134,17 @@ Le dossier [`android/`](android) contient une appli Android native (Kotlin). Ell
 
 Au premier lancement, l'appli demande l'**adresse de ton serveur** (par exemple `tossy.example.com`). Aucune adresse n'est inscrite dans le code : la même appli fonctionne avec n'importe quel serveur Tossy. L'adresse se change ensuite dans ⚙️ Réglages → *Général* → *Appli Android*.
 
-### Compiler l'APK
+### Télécharger l'APK
+
+L'APK prêt à installer est dans la [dernière version publiée](../../releases/latest), rubrique *Assets*. Il faut Android 10 ou plus récent.
+
+### Installer sur le téléphone
+
+Ouvre l'APK sur le téléphone. Android demande d'autoriser l'installation depuis cette source (Chrome, Fichiers…) : accepte pour cette fois. Ou, avec le téléphone branché en mode débogage USB : `adb install Tossy-0.1.0.apk`.
+
+Si tu avais installé l'appli web (via Chrome), désinstalle-la pour ne pas avoir deux Tossy dans le menu Partager.
+
+### Compiler l'APK soi-même
 
 Il faut Android Studio, ou le SDK Android avec un JDK 17 ou plus récent.
 
@@ -144,12 +154,6 @@ cd android
 ```
 
 L'APK est créé dans `android/app/build/outputs/apk/release/app-release.apk` (environ 350 Ko). Il est signé avec la clé de débogage d'Android Studio : parfait pour l'installer toi-même, mais pas pour le Play Store.
-
-### Installer sur le téléphone
-
-Copie l'APK sur le téléphone et ouvre-le. Android demande d'autoriser l'installation depuis cette source (Chrome, Fichiers…) : accepte pour cette fois. Ou, avec le téléphone branché en mode débogage USB : `adb install app-release.apk`.
-
-Si tu avais installé l'appli web (via Chrome), désinstalle-la pour ne pas avoir deux Tossy dans le menu Partager.
 
 ## Déployer sur Coolify
 
