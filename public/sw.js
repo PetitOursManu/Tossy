@@ -3,7 +3,7 @@
 // La version arrive dans l'adresse du script (/sw.js?v=…), la même que celle des fichiers /v/<version>/….
 const VERSION = new URL(location.href).searchParams.get('v') || 'dev';
 const CACHE = `tossy-${VERSION}`;
-const ASSETS = ['styles.css', 'app.js', 'rtc.js', 'idb.js', 'vendor/qrcode.js'].map((f) => `/v/${VERSION}/${f}`);
+const ASSETS = ['styles.css', 'app.js', 'rtc.js', 'idb.js', 'history.js', 'vendor/qrcode.js'].map((f) => `/v/${VERSION}/${f}`);
 const SHELL = ['/', ...ASSETS, '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-64.png'];
 
 self.addEventListener('install', (e) => {

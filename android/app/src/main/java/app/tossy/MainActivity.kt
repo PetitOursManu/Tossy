@@ -8,7 +8,9 @@ import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Message
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
@@ -22,6 +24,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
@@ -51,6 +54,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var bridge: Bridge
 
     private lateinit var web: WebView
+    private lateinit var root: FrameLayout
+    /** Fenêtre ouverte par la page (window.open), ex. Crafty pour y ouvrir un fichier reçu. */
+    private var popup: WebView? = null
     private lateinit var setup: View
     private lateinit var offline: View
     private lateinit var serverInput: EditText
@@ -81,7 +87,7 @@ class MainActivity : ComponentActivity() {
         prefs = getSharedPreferences("tossy", MODE_PRIVATE)
         bridge = Bridge(this)
 
-        val root = findViewById<View>(R.id.root)
+        root = findViewById(R.id.root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
@@ -142,6 +148,9 @@ class MainActivity : ComponentActivity() {
             allowContentAccess = false
             mediaPlaybackRequiresUserGesture = true
             userAgentString = "$userAgentString TossyAndroid/${bridge.version()}"
+            // window.open (au toucher seulement) : ouvert dans une fenêtre de l'appli, voir onCreateWindow.
+            setSupportMultipleWindows(true)
+            javaScriptCanOpenWindowsAutomatically = false
         }
         web.addJavascriptInterface(bridge, "TossyAndroid")
 
@@ -182,6 +191,14 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onPermissionRequest(request: PermissionRequest) = request.deny()
+
+            override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+                if (!isUserGesture || !pageIsTrusted()) return false
+                val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                transport.webView = openPopup()
+                resultMsg.sendToTarget()
+                return true
+            }
         }
 
         // Fichiers reçus par lien direct (relais) : si la page déclenche un téléchargement classique.
@@ -208,6 +225,52 @@ class MainActivity : ComponentActivity() {
         val stream = item?.let { runCatching { contentResolver.openInputStream(it.uri) }.getOrNull() }
             ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(ByteArray(0)))
         return WebResourceResponse(item.mime, null, 200, "OK", mapOf("Cache-Control" to "no-store"), stream)
+    }
+
+    /**
+     * Fenêtre secondaire par-dessus Tossy (même stockage de cookies que l'appli) : sert à Crafty, qui reçoit
+     * le fichier par postMessage depuis la page qui l'a ouverte. Elle n'a pas accès au pont TossyAndroid.
+     */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun openPopup(): WebView {
+        closePopup()
+        val w = WebView(this)
+        with(w.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            setSupportMultipleWindows(false)
+        }
+        w.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val scheme = request.url.scheme
+                if (scheme == "http" || scheme == "https") return false
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
+                return true
+            }
+        }
+        w.webChromeClient = object : WebChromeClient() {
+            override fun onCloseWindow(window: WebView) = closePopup()
+            override fun onPermissionRequest(request: PermissionRequest) = request.deny()
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
+                return runCatching { pickFiles.launch(arrayOf("*/*")); true }.getOrElse { fileCallback = null; false }
+            }
+        }
+        w.setBackgroundColor(getColor(R.color.bg))
+        root.addView(w, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        popup = w
+        return w
+    }
+
+    private fun closePopup() {
+        val w = popup ?: return
+        popup = null
+        root.removeView(w)
+        w.stopLoading()
+        w.destroy()
     }
 
     fun pageIsTrusted(): Boolean {
@@ -246,6 +309,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onBack() {
+        popup?.let { if (it.canGoBack()) it.goBack() else closePopup(); return }
         when {
             setup.isVisible && serverOrigin != null -> loadApp()
             web.isVisible -> web.evaluateJavascript(CLOSE_DIALOG_JS) { closed ->

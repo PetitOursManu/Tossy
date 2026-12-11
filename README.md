@@ -44,7 +44,11 @@ Faire passer un fichier de son téléphone à son PC, c'est souvent pénible : m
 | 📱 **Menu Partager Android** | Tossy apparaît dans le menu Partager de toutes les applis une fois installé. |
 | 🖱️ **Sur PC** | Glisser-déposer, Ctrl+V, ou boutons « Fichiers » / « Texte ». |
 | 📋 **Textes et liens** | Copiés automatiquement dans le presse-papiers à l'arrivée. |
-| 🔐 **Comptes privés** | Pas d'inscription publique : le premier compte (admin) est créé avec un code affiché dans les logs du serveur, les suivants sur invitation. Chaque compte ne voit que ses propres appareils. |
+| 🔐 **Comptes privés** | Pas d'inscription publique : le premier compte (admin) est créé avec un code affiché dans les logs du serveur ; l'admin crée ensuite les autres comptes ou envoie une invitation. Chaque compte ne voit que ses propres appareils. |
+| 👀 **Aperçu** | Images, musique, vidéos, PDF et textes reçus se regardent ou s'écoutent directement dans l'activité. |
+| 🔁 **Repartager** | Un fichier reçu se renvoie en un geste vers un autre de tes appareils. |
+| 🕒 **Activité gardée** | La liste et les fichiers reçus restent après un rechargement, puis s'effacent au bout de la durée choisie par l'admin (1 h à 30 jours). |
+| 🧩 **Crafty** | Un fichier reçu (PDF, Word, tableur…) s'ouvre en un geste dans [Crafty](#ouvrir-dans-crafty), dans l'application qui convient. |
 | 📷 **Ajout d'appareil sans mot de passe** | Un appareil déjà connecté affiche un QR code : on le scanne avec l'autre, et il est connecté au compte. |
 | 📁 **Tous les fichiers** | Aucun type interdit, pas de limite de taille en direct (4 Go par défaut via le serveur). |
 
@@ -69,9 +73,14 @@ Sur chaque autre appareil (téléphone, PC du boulot…), ouvre ton Tossy et :
 
 Chaque appareil reste connecté (environ un an sans s'en servir avant de devoir se reconnecter).
 
-### 3. Inviter quelqu'un (facultatif)
+### 3. Ajouter quelqu'un (facultatif)
 
-Dans ⚙️ Réglages → *Comptes* (visible seulement par l'administrateur), **« Créer un lien d'invitation »** donne un lien à usage unique, valable 7 jours. La personne invitée crée son propre compte et ne voit que ses appareils. L'administrateur peut supprimer un compte au même endroit.
+Dans ⚙️ Réglages → *Admin* (visible seulement par l'administrateur) :
+
+- **« Créer un compte »** : un compte permanent, avec l'identifiant et le mot de passe que tu choisis (bouton *Générer* pour un mot de passe au hasard). Donne-les à la personne, elle pourra changer de mot de passe ensuite.
+- **« Inviter par lien »** : un lien à usage unique, valable 7 jours ; la personne choisit elle-même son identifiant et son mot de passe.
+
+Chaque personne ne voit que ses appareils. Au même endroit, l'administrateur peut donner un **nouveau mot de passe** à un compte (mot de passe oublié) ou le **supprimer**.
 
 ### 4. Installer Tossy sur Android (pour le menu Partager)
 
@@ -93,6 +102,10 @@ Le badge sur chaque envoi indique le chemin utilisé : **⚡ Réseau local**, **
 
 Les fichiers sont **enregistrés automatiquement** dans le dossier Téléchargements (désactivable dans ⚙️ Réglages). Un texte reçu est copié dans le presse-papiers. Si Tossy était fermé, les fichiers en attente arrivent à la prochaine ouverture.
 
+Dans l'**Activité**, chaque fichier reçu a ses boutons : *Enregistrer*, *Aperçu* (image, vidéo, PDF, texte ; la musique se lit sur place), *Ouvrir*, *Repartager* vers un autre appareil, *Partager* vers une autre appli (navigateurs qui le permettent) et *Crafty* si c'est configuré. Sur téléphone, seul le premier bouton garde son libellé : les autres sont des icônes.
+
+L'activité est gardée sur l'appareil (fichiers compris, jusqu'à 512 Mo chacun) : elle reste après un rechargement et s'efface au bout de la durée réglée par l'administrateur (1 jour par défaut). *Tout effacer* la vide tout de suite ; se déconnecter aussi.
+
 ### Réglages (⚙️)
 
 Rangés en onglets :
@@ -100,7 +113,16 @@ Rangés en onglets :
 - **Général** : nom de l'appareil, enregistrement automatique, notifications (et, dans l'appli Android, l'adresse du serveur).
 - **Appareils** : tous les appareils du compte. **Retirer** un appareil (téléphone perdu, PC qu'on ne veut plus) le déconnecte aussitôt du compte.
 - **Compte** : changer de mot de passe, se déconnecter.
-- **Membres** (administrateur) : comptes et liens d'invitation.
+- **Admin** (administrateur) : comptes (création, invitation, nouveau mot de passe, suppression), durée de l'activité, Crafty.
+
+### Ouvrir dans Crafty
+
+Crafty est une appli à héberger soi-même qui sert les applications web Craft (PdfCraft, WordCraft, GridCraft…). Pour que les fichiers reçus dans Tossy s'y ouvrent :
+
+1. Dans ⚙️ Réglages → *Admin* → *Crafty*, saisis l'adresse de ton Crafty et les types de fichiers concernés (par défaut : pdf, docx, doc, odt, rtf, txt, md, xlsx, xls, ods, csv, tsv, pptx, dxf, dwg, psd).
+2. Un bouton **Crafty** apparaît sur ces fichiers. Il ouvre la page `/import` de Crafty dans une nouvelle fenêtre (connexion à Crafty demandée la première fois), qui reçoit le fichier, demande confirmation, l'enregistre dans le dossier **Reçus** et l'ouvre dans la bonne application.
+
+Il faut une version de Crafty qui a la page `/import`. Le fichier passe directement d'une fenêtre à l'autre dans le navigateur (`postMessage`) : il ne transite pas par le serveur Tossy. Les fenêtres doivent être autorisées pour le site Tossy.
 
 ## Comment ça marche
 
@@ -198,7 +220,7 @@ Tossy se déploie comme n'importe quelle appli Coolify à partir de ce dépôt p
 ### Bon à savoir
 
 - **Mise à jour depuis la version 0.1** (jumelage sans compte) : les anciens jumelages et fichiers en attente sont effacés au premier démarrage. Crée le compte administrateur comme à l'étape 6, puis reconnecte tes appareils.
-- **Mot de passe oublié** : il n'y a pas de récupération par e-mail. Un autre administrateur peut supprimer le compte, qui sera recréé sur invitation. Pour l'administrateur unique : arrête Tossy, supprime le fichier `state.json` du volume (cela efface tous les comptes) et recommence à l'étape 6.
+- **Mot de passe oublié** : il n'y a pas de récupération par e-mail. L'administrateur donne un nouveau mot de passe au compte (⚙️ Réglages → *Admin* → *Mot de passe*). Pour l'administrateur unique : arrête Tossy, supprime le fichier `state.json` du volume (cela efface tous les comptes) et recommence à l'étape 6.
 - **WebSocket** : le proxy de Coolify (Traefik ou Caddy) les gère sans réglage particulier.
 - **Contrôle de santé** : le `Dockerfile` en inclut un (`/api/health`). Coolify affiche donc l'état *Healthy*.
 - **Gros envois relayés coupés au bout d'environ 1 minute ?** Traefik v3 a un délai de lecture de 60 s par défaut. Dans *Servers* → ton serveur → *Proxy*, ajoute à la commande de Traefik
@@ -265,6 +287,7 @@ public/app.js             Interface, connexion, envoi/réception, glisser-dépos
 public/rtc.js             Transferts directs WebRTC (découpage, contrôle de débit, écriture sur disque)
 public/sw.js              Service worker : installation, cache, réception du menu Partager
 public/idb.js             Passage des fichiers partagés du service worker à la page
+public/history.js         Activité gardée sur l'appareil (IndexedDB), effacée après la durée choisie
 public/manifest.webmanifest  Manifeste PWA (dont l'entrée « share_target » pour Android)
 public/icons/             Icônes générées
 assets/logo-source.webp   Logo d'origine
@@ -280,7 +303,9 @@ android/                  Appli Android (Kotlin) : WebView de l'interface + part
 - Toute l'API, le WebSocket et les téléchargements exigent une session. Le WebSocket refuse les connexions venant d'un autre site.
 - Un compte ne peut ni voir les appareils d'un autre compte, ni leur envoyer quoi que ce soit.
 - Les fichiers de l'appli sont servis sous une adresse versionnée (`/v/<empreinte>/…`) : un cache (navigateur, Cloudflare…) ne peut plus mélanger une page récente avec un ancien script.
-- Appli Android : la page ne peut appeler les fonctions d'Android que si elle vient du serveur choisi, et les liens vers d'autres sites s'ouvrent dans le navigateur.
+- Appli Android : la page ne peut appeler les fonctions d'Android que si elle vient du serveur choisi, et les liens vers d'autres sites s'ouvrent dans le navigateur. Une fenêtre ouverte par la page (Crafty) n'a pas accès à ces fonctions.
+- Un fichier reçu de type page web, SVG ou script n'est jamais affiché ni exécuté par Tossy : il s'ouvre comme un fichier brut.
+- L'activité gardée sur un appareil est effacée à la déconnexion.
 
 ## Limites et pistes
 

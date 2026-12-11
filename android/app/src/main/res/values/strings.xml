@@ -2,20 +2,20 @@
 <resources>
     <string name="app_name">Tossy</string>
     <string name="share_label">Tossy</string>
-    <string name="tagline">Tes fichiers, d\'un appareil Ã  l\'autre.</string>
+    <string name="tagline">Tes fichiers, d\'un appareil à l\'autre.</string>
     <string name="setup_title">Adresse de ton Tossy</string>
     <string name="setup_text">L\'adresse web de ton serveur Tossy, celle que tu ouvres dans le navigateur.</string>
     <string name="setup_hint">tossy.example.com</string>
     <string name="setup_go">Continuer</string>
-    <string name="setup_checking">VÃ©rificationâ€¦</string>
-    <string name="setup_note">Tossy fonctionne avec ton propre serveur. Le guide d\'installation est dans le dÃ©pÃ´t GitHub du projet.</string>
-    <string name="setup_bad">Impossible de joindre un serveur Tossy Ã  cette adresse. VÃ©rifie-la et ta connexion.</string>
+    <string name="setup_checking">Vérification…</string>
+    <string name="setup_note">Tossy fonctionne avec ton propre serveur. Le guide d\'installation est dans le dépôt GitHub du projet.</string>
+    <string name="setup_bad">Impossible de joindre un serveur Tossy à cette adresse. Vérifie-la et ta connexion.</string>
     <string name="offline_title">Impossible de joindre ton Tossy</string>
-    <string name="offline_text">VÃ©rifie ta connexion internet. Si le serveur redÃ©marre, rÃ©essaie dans un instant.</string>
-    <string name="retry">RÃ©essayer</string>
+    <string name="offline_text">Vérifie ta connexion internet. Si le serveur redémarre, réessaie dans un instant.</string>
+    <string name="retry">Réessayer</string>
     <string name="change_server">Changer d\'adresse</string>
-    <string name="channel_received">Fichiers reÃ§us</string>
-    <string name="saved">EnregistrÃ© dans TÃ©lÃ©chargements/Tossy</string>
+    <string name="channel_received">Fichiers reçus</string>
+    <string name="saved">Enregistré dans Téléchargements/Tossy</string>
     <string name="save_failed">Enregistrement impossible</string>
     <string name="no_app_to_open">Aucune appli pour ouvrir ce fichier</string>
 </resources>

@@ -38,13 +38,41 @@ fs.mkdirSync(DROPS_DIR, { recursive: true });
  * invites  : code -> {by, created, expires}
  * drops    : dropId -> {kind, userId, from, fromName, to, ...}
  */
-const emptyState = () => ({ version: STATE_VERSION, users: {}, sessions: {}, invites: {}, drops: {} });
+const emptyState = () => ({ version: STATE_VERSION, users: {}, sessions: {}, invites: {}, drops: {}, settings: {} });
 let state = emptyState();
 try {
   const saved = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
   // Ancienne version (jumelage sans compte) : on repart de zéro.
   if (saved.version === STATE_VERSION) state = { ...state, ...saved };
 } catch { /* premier lancement */ }
+
+// Réglages du serveur, modifiables par l'administrateur.
+// historyHours : durée pendant laquelle chaque appareil garde son activité (fichiers reçus compris).
+// crafty      : adresse d'une instance Crafty où ouvrir les fichiers reçus, et extensions concernées.
+const HISTORY_CHOICES = [1, 6, 24, 72, 168, 720];
+const DEFAULT_CRAFTY_EXTS = ['pdf', 'docx', 'doc', 'odt', 'rtf', 'txt', 'md', 'xlsx', 'xls', 'ods', 'csv', 'tsv', 'pptx', 'dxf', 'dwg', 'psd'];
+function settings() {
+  const s = state.settings || {};
+  return {
+    historyHours: HISTORY_CHOICES.includes(s.historyHours) ? s.historyHours : 24,
+    craftyUrl: typeof s.craftyUrl === 'string' ? s.craftyUrl : '',
+    craftyExts: Array.isArray(s.craftyExts) ? s.craftyExts : DEFAULT_CRAFTY_EXTS,
+  };
+}
+function cleanOrigin(v) {
+  const t = String(v || '').trim();
+  if (!t) return '';
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`); } catch { throw new HttpError(400, 'Adresse invalide'); }
+  if (!['https:', 'http:'].includes(u.protocol) || u.username || u.password) throw new HttpError(400, 'Adresse invalide');
+  return u.origin;
+}
+function cleanExts(v) {
+  const list = (Array.isArray(v) ? v : String(v || '').split(/[\s,;]+/))
+    .map((e) => String(e).trim().toLowerCase().replace(/^\./, ''))
+    .filter((e) => /^[a-z0-9]{1,12}$/.test(e));
+  return [...new Set(list)].slice(0, 100);
+}
 
 let saveTimer = null;
 function saveState() {
@@ -448,6 +476,45 @@ async function handleAdmin(req, res, rest) {
     saveState();
     return json(res, 200, { code, expires });
   }
+  if (rest === 'settings' && req.method === 'GET') return json(res, 200, settings());
+  if (rest === 'settings' && req.method === 'PUT') {
+    const body = await readJson(req);
+    const next = { ...(state.settings || {}) };
+    if ('historyHours' in body) {
+      if (!HISTORY_CHOICES.includes(Number(body.historyHours))) throw new HttpError(400, 'Durée invalide');
+      next.historyHours = Number(body.historyHours);
+    }
+    if ('craftyUrl' in body) next.craftyUrl = cleanOrigin(body.craftyUrl);
+    if ('craftyExts' in body) next.craftyExts = cleanExts(body.craftyExts);
+    state.settings = next;
+    saveState();
+    const s = settings();
+    for (const ws of clients.values()) send(ws, { type: 'settings', settings: s });
+    return json(res, 200, s);
+  }
+  // Compte permanent créé par l'administrateur (sans invitation).
+  if (rest === 'users' && req.method === 'POST') {
+    const body = await readJson(req);
+    if (!validUsername(body.username)) throw new HttpError(400, 'Identifiant : 3 à 32 caractères (lettres, chiffres, . _ -)');
+    if (!validPassword(body.password)) throw new HttpError(400, 'Le mot de passe doit faire au moins 8 caractères');
+    if (findUser(body.username)[0]) throw new HttpError(409, 'Cet identifiant est déjà pris');
+    const userId = randomId();
+    state.users[userId] = { username: body.username, ...(await hashPassword(body.password)), admin: !!body.admin, created: Date.now(), createdBy: auth.userId, devices: {} };
+    saveState();
+    return json(res, 200, { id: userId, username: body.username });
+  }
+  const pw = rest.match(/^users\/([A-Za-z0-9_-]{8,64})\/password$/);
+  if (pw && req.method === 'POST') {
+    const body = await readJson(req);
+    const u = state.users[pw[1]];
+    if (!u) throw new HttpError(404, 'Compte introuvable');
+    if (pw[1] === auth.userId) throw new HttpError(400, 'Change ton propre mot de passe dans l\'onglet Compte');
+    if (!validPassword(body.password)) throw new HttpError(400, 'Le mot de passe doit faire au moins 8 caractères');
+    Object.assign(u, await hashPassword(body.password));
+    // Les sessions ouvertes avec l'ancien mot de passe restent valides : l'admin peut retirer les appareils à part.
+    saveState();
+    return json(res, 200, { ok: true });
+  }
   if (rest === 'users' && req.method === 'GET') {
     const users = Object.entries(state.users).map(([id, u]) => ({
       id, username: u.username, admin: !!u.admin, created: u.created, devices: Object.keys(u.devices).length, me: id === auth.userId,
@@ -537,7 +604,7 @@ async function onRequest(req, res) {
     if (p.startsWith('/api/')) {
       const auth = getSession(req);
       if (!auth) return json(res, 401, { error: 'Non connecté' });
-      if (p === '/api/config' && req.method === 'GET') return json(res, 200, { iceServers: iceServers(), maxDropBytes: MAX_DROP_BYTES });
+      if (p === '/api/config' && req.method === 'GET') return json(res, 200, { iceServers: iceServers(), maxDropBytes: MAX_DROP_BYTES, settings: settings() });
       if (p === '/api/drop' && req.method === 'POST') return await handleDropUpload(req, res, auth);
       const m = p.match(/^\/api\/drop\/([A-Za-z0-9_-]{8,64})$/);
       if (m && (req.method === 'GET' || req.method === 'HEAD')) return await handleDropDownload(req, res, m[1], auth);
@@ -619,7 +686,7 @@ wss.on('connection', (ws) => {
         clients.set(ws.deviceId, ws);
         user.devices[ws.deviceId] = { name: ws.name, kind: ws.kind, lastSeen: Date.now() };
         saveState();
-        send(ws, { type: 'welcome', iceServers: iceServers(), user: { username: user.username, admin: !!user.admin } });
+        send(ws, { type: 'welcome', iceServers: iceServers(), user: { username: user.username, admin: !!user.admin }, settings: settings() });
         broadcastDevices(ws.userId);
         deliverPending(ws);
         if (session.linkIssuer) {

@@ -1,5 +1,6 @@
-import { createRtc, clearTempFiles } from './rtc.js';
+import { createRtc, clearTempFiles, removeTempFile } from './rtc.js';
 import { takeShares } from './idb.js';
+import { loadHistory, putItem, deleteItems, clearHistory } from './history.js';
 
 // ================================================================ utilitaires
 const $ = (s, el = document) => el.querySelector(s);
@@ -24,6 +25,31 @@ const timeAgo = (t) => {
   return `vu il y a ${Math.round(s / 86400)} j`;
 };
 const isUrl = (t) => /^https?:\/\/\S+$/i.test(t.trim());
+const extOf = (name) => (/\.([a-z0-9]{1,12})$/i.exec(name || '')?.[1] || '').toLowerCase();
+
+// Aperçus : type d'après le type MIME connu, sinon d'après l'extension.
+const TYPES = {
+  image: { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp' },
+  audio: { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac', weba: 'audio/webm' },
+  video: { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', ogv: 'video/ogg' },
+  pdf: { pdf: 'application/pdf' },
+  text: { txt: 'text/plain', md: 'text/plain', csv: 'text/plain', tsv: 'text/plain', json: 'text/plain', log: 'text/plain', ini: 'text/plain',
+    yml: 'text/plain', yaml: 'text/plain', toml: 'text/plain', sh: 'text/plain', py: 'text/plain', js: 'text/plain', ts: 'text/plain',
+    css: 'text/plain', c: 'text/plain', h: 'text/plain', cpp: 'text/plain', java: 'text/plain', kt: 'text/plain', sql: 'text/plain', srt: 'text/plain' },
+};
+function mimeOf(name) {
+  const e = extOf(name);
+  for (const map of Object.values(TYPES)) if (map[e]) return map[e];
+  return '';
+}
+function previewKind(t) {
+  if (!t.blob || t.kind === 'text') return null;
+  const e = extOf(t.name);
+  const m = String(t.mime || t.blob.type || '').toLowerCase();
+  for (const kind of ['image', 'audio', 'video', 'pdf']) if (TYPES[kind][e] || (m && Object.values(TYPES[kind]).includes(m))) return kind;
+  if ((TYPES.text[e] || m.startsWith('text/plain')) && t.blob.size <= 2 * 1024 * 1024) return 'text';
+  return null;
+}
 
 async function api(url, body, method) {
   const ctrl = new AbortController();
@@ -53,6 +79,13 @@ const ICONS = {
   note: svg('<path d="M4 7V5h16v2M9 19h6M12 5v14"/>'),
   clip: svg('<path d="m21 11-8.6 8.6a5 5 0 0 1-7-7l8.5-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.3-2.4l7.9-7.9"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>', 'stroke-width="2.4"'),
+  send: svg('<path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4 20-7Z"/>'),
+  share: svg('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>'),
+  eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'),
+  open: svg('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+  save: svg('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>'),
+  copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>'),
+  crafty: svg('<path d="M4 20 14 10"/><path d="m14 4 6 6-4 4-6-6Z"/><path d="M4 16l4 4"/>'),
   bolt: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>',
   cloud: svg('<path d="M17.5 19H7a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 11 4 4 0 0 1 17.5 19Z"/>', 'stroke-width="2.4"'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>'),
@@ -105,6 +138,8 @@ let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
 let maxDropBytes = Infinity;
 let pendingShare = null;
 let transfers = [];
+// Réglages du serveur (choisis par l'administrateur) : durée de l'activité, Crafty.
+let settings = { historyHours: store.historyHours || 24, craftyUrl: '', craftyExts: [] };
 
 // Liens reçus : #link=CODE (QR d'un appareil connecté) ou #invite=CODE (invitation).
 const hashParams = new URLSearchParams(location.hash.slice(1));
@@ -204,19 +239,37 @@ function startApp(user) {
   $('#authView').hidden = true;
   $('#appView').hidden = false;
   renderAccount();
+  render();
+  // La durée de l'activité vient du serveur : on la connaît avant de relire l'activité gardée.
   api('/api/config').then((c) => {
     if (c.iceServers) iceServers = c.iceServers;
     if (c.maxDropBytes) maxDropBytes = c.maxDropBytes;
-  }).catch(() => {});
-  render();
-  connect();
-  loadShare();
+    if (c.settings) applySettings(c.settings);
+  }).catch(() => { /* hors ligne : dernière durée connue */ })
+    .then(restoreHistory)
+    .finally(() => {
+      connect();
+      loadShare();
+    });
+}
+
+function applySettings(s) {
+  const hoursChanged = s.historyHours !== settings.historyHours;
+  settings = { ...settings, ...s };
+  if (store.historyHours !== settings.historyHours) { store.historyHours = settings.historyHours; save(); }
+  if (hoursChanged) pruneHistory();
+  scheduleRender();
 }
 
 function signedOut(message) {
   stopped = true;
   me = null;
   devices = []; members = []; devicesKnown = false;
+  // L'activité (fichiers reçus compris) ne reste pas sur un appareil déconnecté.
+  transfers.forEach(dropUrl);
+  transfers = [];
+  clearHistory().catch(() => {});
+  clearTempFiles();
   try { ws?.close(); } catch { /* déjà fermé */ }
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   showAuth('login', message);
@@ -255,6 +308,7 @@ function onServer(m) {
     case 'welcome':
       if (m.iceServers) iceServers = m.iceServers;
       if (m.user) { me = m.user; renderAccount(); }
+      if (m.settings) applySettings(m.settings);
       setConnected(true);
       break;
     case 'devices':
@@ -263,6 +317,9 @@ function onServer(m) {
       devicesKnown = true;
       render();
       if (pendingShare && devices.length) flushShare();
+      break;
+    case 'settings':
+      applySettings(m.settings);
       break;
     case 'link-code':
       showLinkCode(m.code, m.expires);
@@ -307,13 +364,13 @@ const rtc = createRtc({
     return {
       onMode: (md) => { mode = md; items.forEach((t) => update(t, { mode })); },
       onStart: (metas) => {
-        items = metas.map((f) => addTransfer({ dir: 'in', peer, name: f.name, size: f.size, done: 0, status: 'receiving', mode }));
+        items = metas.map((f) => addTransfer({ dir: 'in', peer, name: f.name, size: f.size, mime: f.type, done: 0, status: 'receiving', mode }));
       },
       onProgress: (i, bytes) => items[i] && progress(items[i], bytes),
       onFile: (i, file) => {
         const t = items[i];
         if (!t) return;
-        update(t, { status: 'done', done: t.size, url: URL.createObjectURL(file), local: true });
+        update(t, { status: 'done', done: t.size, temp: file.tossyTemp, ...withBlob(file) });
         if (store.autoSave) download(t);
         notify('Fichier reçu', `${t.name} — de ${peer}`);
       },
@@ -322,15 +379,72 @@ const rtc = createRtc({
   },
 });
 
+let lastAt = 0;
 function addTransfer(t) {
-  t.id = rid(6);
-  t.at = Date.now();
+  t.id = rid(8);
+  t.at = lastAt = Math.max(Date.now(), lastAt + 1); // ordre stable même pour plusieurs fichiers du même envoi
   transfers.unshift(t);
-  if (transfers.length > 60) transfers.length = 60;
+  if (transfers.length > 100) transfers.splice(100).forEach(forget);
   scheduleRender();
+  persist(t);
   return t;
 }
-function update(t, patch) { Object.assign(t, patch); scheduleRender(); }
+function update(t, patch) { Object.assign(t, patch); scheduleRender(); persist(t); }
+
+// ---- activité gardée sur l'appareil (voir history.js)
+const ACTIVE = ['sending', 'receiving', 'connecting'];
+const KEEP_MAX = 512 * 1024 * 1024; // au-delà, le fichier n'est pas recopié dans le stockage de l'appareil
+const FIELDS = ['id', 'at', 'dir', 'kind', 'peer', 'name', 'size', 'mime', 'text', 'mode', 'status', 'saved', 'dropId', 'error', 'url', 'local', 'temp'];
+
+function persist(t) {
+  if (ACTIVE.includes(t.status)) return; // seulement une fois terminé (ou échoué)
+  const item = {};
+  for (const k of FIELDS) if (t[k] !== undefined) item[k] = t[k];
+  if (t.local) delete item.url; // adresse blob: valable seulement dans cette page
+  if (t.blob && t.blob.size <= KEEP_MAX) item.blob = t.blob;
+  putItem(item).catch(() => { /* stockage plein ou indisponible : l'activité reste en mémoire */ });
+}
+
+// Types qui s'exécuteraient dans la page s'ils étaient ouverts tels quels : servis comme fichier brut.
+const UNSAFE_TYPE = /html|xml|svg|javascript|ecmascript/i;
+function withBlob(blob) {
+  const raw = blob.type || mimeOf(blob.name || '');
+  const type = UNSAFE_TYPE.test(raw) ? 'application/octet-stream' : raw;
+  const shown = type === blob.type ? blob : new Blob([blob], { type });
+  return { blob, url: URL.createObjectURL(shown), local: true };
+}
+function dropUrl(t) { if (t.local && t.url?.startsWith('blob:')) URL.revokeObjectURL(t.url); }
+function forget(t) { dropUrl(t); removeTempFile(t.temp); deleteItems([t.id]).catch(() => {}); }
+
+async function restoreHistory() {
+  const keep = new Set();
+  try {
+    const items = await loadHistory(settings.historyHours * 3600_000);
+    const known = new Set(transfers.map((t) => t.id));
+    for (const it of items) {
+      if (known.has(it.id)) continue;
+      if (it.temp) keep.add(it.temp);
+      if (it.blob) Object.assign(it, withBlob(it.blob));
+      else if (it.local) { it.local = false; it.gone = it.kind !== 'text'; }
+      if (ACTIVE.includes(it.status)) Object.assign(it, { status: 'error', error: 'interrompu' });
+      transfers.push(it);
+    }
+    transfers.sort((a, b) => b.at - a.at);
+  } catch { /* pas d'IndexedDB (navigation privée…) : activité en mémoire seulement */ }
+  for (const t of transfers) if (t.temp) keep.add(t.temp);
+  clearTempFiles(keep);
+  scheduleRender();
+}
+
+function pruneHistory() {
+  const limit = Date.now() - settings.historyHours * 3600_000;
+  const old = transfers.filter((t) => t.at < limit && !ACTIVE.includes(t.status));
+  if (!old.length) return;
+  transfers = transfers.filter((t) => !old.includes(t));
+  old.forEach(forget);
+  scheduleRender();
+}
+setInterval(pruneHistory, 60_000);
 function progress(t, bytes) {
   const now = performance.now();
   if (!t.startAt) { t.startAt = now; t.startBytes = bytes; }
@@ -343,7 +457,7 @@ async function sendFilesTo(dev, fileList) {
   const files = [...fileList];
   if (!files.length) return;
   store.lastTarget = dev.id; save();
-  const items = files.map((f) => addTransfer({ dir: 'out', peer: dev.name, name: f.name, size: f.size, done: 0, status: 'connecting' }));
+  const items = files.map((f) => addTransfer({ dir: 'out', peer: dev.name, name: f.name, size: f.size, mime: f.type, done: 0, status: 'connecting', ...withBlob(f) }));
   let start = 0;
   const live = devices.find((d) => d.id === dev.id);
   if (live?.online && 'RTCPeerConnection' in window) {
@@ -416,9 +530,30 @@ function onDrop(d) {
     notify(`Texte de ${d.fromName}`, d.text.slice(0, 120));
     return;
   }
-  const t = addTransfer({ dir: 'in', peer: d.fromName, name: d.name, size: d.size, done: d.size, status: 'done', mode: 'relay', url: `/api/drop/${d.id}`, dropId: d.id });
-  if (store.autoSave) download(t);
-  notify('Fichier reçu', `${d.name} — de ${d.fromName}`);
+  const fetchMax = android ? 200 * 1024 * 1024 : KEEP_MAX;
+  if (d.size > fetchMax) {
+    // Très gros fichier : il reste sur le serveur jusqu'à ce qu'on l'enregistre.
+    const t = addTransfer({ dir: 'in', peer: d.fromName, name: d.name, size: d.size, mime: d.mime, done: d.size, status: 'done', mode: 'relay', url: `/api/drop/${d.id}`, dropId: d.id });
+    if (store.autoSave) download(t);
+    notify('Fichier reçu', `${d.name} — de ${d.fromName}`);
+    return;
+  }
+  // Sinon il est rapatrié sur l'appareil : aperçu, renvoi et activité gardée après un rechargement.
+  const t = addTransfer({ dir: 'in', peer: d.fromName, name: d.name, size: d.size, mime: d.mime, done: 0, status: 'receiving', mode: 'relay', dropId: d.id });
+  const x = new XMLHttpRequest();
+  x.open('GET', `/api/drop/${encodeURIComponent(d.id)}`);
+  x.responseType = 'blob';
+  x.onprogress = (e) => progress(t, e.loaded);
+  x.onload = () => {
+    if (x.status !== 200) { update(t, { status: 'error', error: x.status === 404 ? 'expiré ou déjà récupéré' : `erreur ${x.status}` }); return; }
+    markSeen(d.id);
+    const file = new File([x.response], d.name, { type: d.mime || x.response.type || '' });
+    update(t, { status: 'done', done: d.size, ...withBlob(file) });
+    if (store.autoSave) download(t);
+    notify('Fichier reçu', `${d.name} — de ${d.fromName}`);
+  };
+  x.onerror = () => update(t, { status: 'error', error: 'réseau indisponible' });
+  x.send();
 }
 
 function download(t) {
@@ -432,23 +567,21 @@ function download(t) {
   document.body.append(a);
   a.click();
   a.remove();
-  t.saved = true;
   if (t.dropId && t.dir === 'in') markSeen(t.dropId);
-  scheduleRender();
+  update(t, { saved: true });
 }
 
 // Enregistre un fichier reçu dans Téléchargements/Tossy (appli Android).
 async function androidSave(t, open = false) {
-  t.saved = true;
   if (t.dropId && t.dir === 'in') markSeen(t.dropId);
-  scheduleRender();
+  update(t, { saved: true });
   try {
-    if (!t.local) {
+    if (!t.blob) {
       android.downloadUrl(new URL(t.url, location.href).href, t.name || 'fichier', '');
       return;
     }
-    const blob = await (await fetch(t.url)).blob();
-    const id = android.beginFile(t.name || 'fichier', blob.type || 'application/octet-stream');
+    const blob = t.blob;
+    const id = android.beginFile(t.name || 'fichier', blob.type || mimeOf(t.name || '') || 'application/octet-stream');
     if (!id) throw new Error('écriture impossible');
     const CHUNK = 768 * 1024;
     for (let o = 0; o < blob.size; o += CHUNK) {
@@ -671,64 +804,160 @@ function statusHtml(t, pct) {
   }
 }
 
+// Chaque ligne n'est recréée que si son contenu a changé : une musique en cours de lecture
+// ou une miniature ne sont pas interrompues par la progression d'un autre transfert.
+const rowCache = new Map();
 function renderTransfers() {
   $('#activitySection').hidden = !transfers.length;
-  $('#transfers').innerHTML = transfers.map((t) => {
-    const active = ['sending', 'receiving', 'connecting'].includes(t.status) && t.size;
-    const pct = active ? Math.min(100, Math.round((t.done / t.size) * 100) || 0) : 0;
-    const who = t.dir === 'in' ? `De ${esc(t.peer)}` : `À ${esc(t.peer)}`;
-    const isText = t.kind === 'text';
-    const meta = [
-      isText ? `${isUrl(t.text) ? 'Lien' : 'Texte'} ${t.dir === 'in' ? 'de' : 'pour'} ${esc(t.peer)}` : who,
-      t.size != null ? fmtSize(t.size) : '',
-      active && t.rate ? `<span class="speed">${fmtSize(t.rate)}/s</span>` : '',
-      t.mode && MODE[t.mode] ? MODE[t.mode] : '',
-      t.error ? `<span class="status error">${esc(t.error)}</span>` : '',
-    ].filter(Boolean).join(' · ').replace(/ · (<span class="badge)/g, ' $1');
-    let acts = '';
-    if (isText) {
-      acts = `<button class="btn" data-copy="${t.id}">Copier</button>${isUrl(t.text) ? `<a class="btn dark" href="${esc(t.text.trim())}" target="_blank" rel="noopener noreferrer">Ouvrir</a>` : ''}`;
-    } else if (t.dir === 'in' && t.url && t.status === 'done') {
-      acts = `<a class="btn ${t.saved ? '' : 'primary'}" href="${esc(t.url)}" download="${esc(t.name)}">${t.saved ? 'Enregistrer à nouveau' : 'Enregistrer'}</a>${t.local ? `<a class="btn dark" href="${esc(t.url)}" target="_blank" rel="noopener" data-open="${t.id}">Ouvrir</a>` : ''}`;
+  const next = new Map();
+  const nodes = transfers.map((t) => {
+    const html = rowHtml(t);
+    let c = rowCache.get(t.id);
+    if (!c || c.html !== html) {
+      const tpl = document.createElement('template');
+      tpl.innerHTML = html;
+      c = { html, el: tpl.content.firstElementChild };
     }
-    return `<li class="tr ${t.dir}${isText ? ' text' : ''}">
-      <div class="tr-row">
-        <div class="ic">${isText ? (isUrl(t.text) ? ICONS.link : ICONS.note) : t.dir === 'in' ? ICONS.down : ICONS.up}</div>
-        <div class="tr-text">
-          <p class="tr-title">${esc(isText ? t.text.replace(/^https?:\/\//, '') : t.name)}</p>
-          <p class="tr-meta">${meta}</p>
-        </div>
-        ${statusHtml(t, pct)}
-      </div>
-      ${active ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}
-      ${acts ? `<div class="tr-acts">${acts}</div>` : ''}
-    </li>`;
-  }).join('');
+    next.set(t.id, c);
+    return c.el;
+  });
+  rowCache.clear();
+  for (const [k, v] of next) rowCache.set(k, v);
+  $('#transfers').replaceChildren(...nodes);
 }
 
-$('#transfers').addEventListener('click', (e) => {
-  const c = e.target.closest('[data-copy]');
-  if (c) copyText(transfers.find((t) => t.id === c.dataset.copy)?.text || '');
-  const o = e.target.closest('[data-open]');
-  if (o && android) {
-    e.preventDefault();
-    const t = transfers.find((x) => x.id === o.dataset.open);
-    if (t) androidSave(t, true);
+function rowHtml(t) {
+  const active = ACTIVE.includes(t.status) && t.size;
+  const pct = active ? Math.min(100, Math.round((t.done / t.size) * 100) || 0) : 0;
+  const who = t.dir === 'in' ? `De ${esc(t.peer)}` : `À ${esc(t.peer)}`;
+  const isText = t.kind === 'text';
+  const pv = previewKind(t);
+  const meta = [
+    isText ? `${isUrl(t.text) ? 'Lien' : 'Texte'} ${t.dir === 'in' ? 'de' : 'pour'} ${esc(t.peer)}` : who,
+    t.size != null ? fmtSize(t.size) : '',
+    active && t.rate ? `<span class="speed">${fmtSize(t.rate)}/s</span>` : '',
+    !ACTIVE.includes(t.status) ? `<span>${esc(clock(t.at))}</span>` : '',
+    t.mode && MODE[t.mode] ? MODE[t.mode] : '',
+    t.error ? `<span class="status error">${esc(t.error)}</span>` : '',
+    t.gone ? '<span>plus disponible ici</span>' : '',
+  ].filter(Boolean).join(' · ').replace(/ · (<span class="badge)/g, ' $1');
+
+  const acts = [];
+  const b = (act, icon, label, cls = '') => `<button class="btn ${cls}" data-act="${act}" data-id="${t.id}" title="${label}" aria-label="${label}">${ICONS[icon]}<span>${label}</span></button>`;
+  if (isText) {
+    acts.push(b('copy', 'copy', 'Copier'));
+    if (isUrl(t.text)) acts.push(`<a class="btn dark" href="${esc(t.text.trim())}" target="_blank" rel="noopener noreferrer" title="Ouvrir" aria-label="Ouvrir">${ICONS.open}<span>Ouvrir</span></a>`);
+    acts.push(b('resend', 'send', 'Renvoyer'));
+  } else if (t.status === 'done' || (t.dir === 'out' && t.blob && !ACTIVE.includes(t.status))) {
+    if (t.dir === 'in' && t.url) {
+      acts.push(`<a class="btn ${t.saved ? '' : 'primary'}" href="${esc(t.url)}" download="${esc(t.name)}" data-id="${t.id}">${ICONS.save}<span>${t.saved ? 'Réenregistrer' : 'Enregistrer'}</span></a>`);
+    }
+    if (t.blob) {
+      if (pv && pv !== 'audio' && !(pv === 'pdf' && android)) acts.push(b('view', 'eye', 'Aperçu'));
+      if (t.dir === 'in') acts.push(android ? b('open', 'open', 'Ouvrir') : `<a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener" title="Ouvrir" aria-label="Ouvrir">${ICONS.open}<span>Ouvrir</span></a>`);
+      acts.push(b('reshare', 'send', t.dir === 'in' ? 'Repartager' : 'Renvoyer'));
+      if (craftyFor(t)) acts.push(b('crafty', 'crafty', 'Ouvrir dans Crafty', 'crafty'));
+      if (!android && canShareFile(t)) acts.push(b('share', 'share', 'Partager'));
+    }
+  }
+  const icon = pv === 'image'
+    ? `<button class="ic thumb" data-act="view" data-id="${t.id}" aria-label="Aperçu de ${esc(t.name)}"><img src="${esc(t.url)}" alt="" loading="lazy"></button>`
+    : `<div class="ic">${isText ? (isUrl(t.text) ? ICONS.link : ICONS.note) : t.dir === 'in' ? ICONS.down : ICONS.up}</div>`;
+  return `<li class="tr ${t.dir}${isText ? ' text' : ''}">
+    <div class="tr-row">
+      ${icon}
+      <div class="tr-text">
+        <p class="tr-title">${esc(isText ? t.text.replace(/^https?:\/\//, '') : t.name)}</p>
+        <p class="tr-meta">${meta}</p>
+      </div>
+      ${statusHtml(t, pct)}
+    </div>
+    ${active ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}
+    ${pv === 'audio' ? `<audio class="player" controls preload="metadata" src="${esc(t.url)}" data-for="${t.id}"></audio>` : ''}
+    ${acts.length ? `<div class="tr-acts">${acts.join('')}</div>` : ''}
+  </li>`.trim();
+}
+
+const clock = (at) => {
+  const d = new Date(at);
+  const hm = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return new Date().toDateString() === d.toDateString() ? hm : `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} ${hm}`;
+};
+const fileOf = (t) => (t.blob instanceof File && t.blob.name === t.name ? t.blob : new File([t.blob], t.name || 'fichier', { type: t.blob.type || mimeOf(t.name) }));
+const canShareFile = (t) => !!navigator.canShare && t.blob.size < 200 * 1024 * 1024 && (() => { try { return navigator.canShare({ files: [fileOf(t)] }); } catch { return false; } })();
+const craftyFor = (t) => !!settings.craftyUrl && settings.craftyExts.includes(extOf(t.name));
+
+$('#transfers').addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-act], a[download]');
+  if (!el) return;
+  const t = transfers.find((x) => x.id === el.dataset.id);
+  if (el.matches('a[download]')) {
+    if (android) { e.preventDefault(); if (t) androidSave(t); return; }
+    if (t) { t.saved = true; if (t.dropId) markSeen(t.dropId); update(t, {}); }
     return;
   }
-  const a = e.target.closest('a[download]');
-  if (a) {
-    const t = transfers.find((x) => x.url === a.getAttribute('href'));
-    if (android) {
-      e.preventDefault();
-      if (t) androidSave(t);
-      return;
-    }
-    if (t) { t.saved = true; if (t.dropId) markSeen(t.dropId); scheduleRender(); }
+  if (!t) return;
+  switch (el.dataset.act) {
+    case 'copy': copyText(t.text || ''); break;
+    case 'resend': { const dev = await chooseTarget(describe(null, t.text)); if (dev) sendTextTo(dev, t.text); break; }
+    case 'reshare': { const f = fileOf(t); const dev = await chooseTarget(describe([f])); if (dev) sendFilesTo(dev, [f]); break; }
+    case 'open': androidSave(t, true); break;
+    case 'view': openViewer(t); break;
+    case 'crafty': openInCrafty(t); break;
+    case 'share':
+      try { await navigator.share({ files: [fileOf(t)], title: t.name }); } catch (err) { if (err.name !== 'AbortError') toast('Partage impossible'); }
+      break;
   }
 });
+
+// ---- aperçu en grand (image, vidéo, PDF, texte)
+async function openViewer(t) {
+  const box = $('#viewBody');
+  const kind = previewKind(t);
+  $('#viewTitle').textContent = t.name;
+  box.className = `viewer ${kind}`;
+  box.innerHTML = '';
+  if (kind === 'image') box.innerHTML = `<img src="${esc(t.url)}" alt="${esc(t.name)}">`;
+  else if (kind === 'video') box.innerHTML = `<video src="${esc(t.url)}" controls autoplay playsinline></video>`;
+  else if (kind === 'pdf') box.innerHTML = `<iframe src="${esc(t.url)}" title="${esc(t.name)}"></iframe>`;
+  else if (kind === 'text') {
+    const pre = document.createElement('pre');
+    pre.textContent = await t.blob.text();
+    box.append(pre);
+  } else return;
+  $('#viewDlg').showModal();
+}
+$('#viewDlg').addEventListener('close', () => { if (!$('#viewDlg').open) $('#viewBody').innerHTML = ''; }); // arrête une vidéo en cours
+
+// ---- ouvrir dans Crafty
+// Crafty (une autre appli, sur son propre serveur) ouvre sa page /import dans une nouvelle fenêtre ;
+// cette page annonce qu'elle est prête, Tossy lui passe le fichier par postMessage, et Crafty demande
+// confirmation avant de l'enregistrer dans l'espace de la personne et de l'ouvrir dans la bonne application.
+// La fenêtre est ouverte tout de suite (au clic), sinon le navigateur la bloquerait.
+function openInCrafty(t) {
+  const origin = settings.craftyUrl;
+  const win = window.open(`${origin}/import`, 'tossy-crafty');
+  if (!win) { toast('Fenêtre bloquée : autorise les fenêtres pour ce site'); return; }
+  const file = fileOf(t);
+  let sent = false;
+  const onMsg = (e) => {
+    if (e.source !== win || e.origin !== origin || !e.data || typeof e.data !== 'object') return;
+    if (e.data.type === 'crafty-import:ready' && !sent) {
+      sent = true;
+      win.postMessage({ type: 'crafty-import:file', v: 1, from: 'Tossy', name: file.name, file }, origin);
+    } else if (e.data.type === 'crafty-import:done') stop();
+  };
+  const timer = setInterval(() => { if (win.closed) stop(); }, 1500);
+  const limit = setTimeout(stop, 20 * 60_000); // le temps de se connecter à Crafty si besoin
+  function stop() { window.removeEventListener('message', onMsg); clearInterval(timer); clearTimeout(limit); }
+  window.addEventListener('message', onMsg);
+}
+
 $('#clearBtn').addEventListener('click', () => {
-  transfers = transfers.filter((t) => ['sending', 'receiving', 'connecting'].includes(t.status));
+  const gone = transfers.filter((t) => !ACTIVE.includes(t.status));
+  transfers = transfers.filter((t) => ACTIVE.includes(t.status));
+  gone.forEach((t) => { dropUrl(t); removeTempFile(t.temp); });
+  deleteItems(gone.map((t) => t.id)).catch(() => {});
   render();
 });
 
@@ -825,7 +1054,7 @@ $('#meBtn').addEventListener('click', () => openSettings('device'));
 function showTab(name) {
   document.querySelectorAll('#settingsDlg .tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
   document.querySelectorAll('#settingsDlg .panel').forEach((p) => { p.hidden = p.dataset.panel !== name; });
-  if (name === 'members') loadUsers();
+  if (name === 'members') { loadUsers(); loadAdminSettings(); }
 }
 $('#settingsDlg .tabs').addEventListener('click', (e) => {
   const t = e.target.closest('.tab');
@@ -925,16 +1154,96 @@ async function loadUsers() {
       <span class="avatar small">${esc((u.username[0] || '?').toUpperCase())}</span>
       <span class="ri-text"><span class="ri-title">${esc(u.username)}${u.me ? ' <span class="tag">toi</span>' : ''}</span>
         <span class="ri-sub">${u.admin ? 'Administrateur · ' : ''}${u.devices} appareil${u.devices > 1 ? 's' : ''}</span></span>
-      ${u.me ? '' : `<button class="btn small danger" data-del-user="${esc(u.id)}" data-name="${esc(u.username)}">Supprimer</button>`}
+      ${u.me ? '' : `<span class="ri-btns">
+        <button class="btn small soft" data-pw-user="${esc(u.id)}" data-name="${esc(u.username)}">Mot de passe</button>
+        <button class="btn small danger" data-del-user="${esc(u.id)}" data-name="${esc(u.username)}">Supprimer</button></span>`}
     </div>`).join('');
   } catch (err) {
     box.innerHTML = `<div class="row-item"><span class="ri-sub">${esc(err.message)}</span></div>`;
   }
 }
 $('#userList').addEventListener('click', async (e) => {
+  const pw = e.target.closest('[data-pw-user]');
+  if (pw) return openUserDlg({ id: pw.dataset.pwUser, username: pw.dataset.name });
   const b = e.target.closest('[data-del-user]');
   if (!b || !confirm(`Supprimer le compte « ${b.dataset.name} » ? Ses appareils seront déconnectés et ses envois en attente effacés.`)) return;
   try { await api(`/api/admin/users/${b.dataset.delUser}`, null, 'DELETE'); loadUsers(); } catch (err) { toast(err.message); }
+});
+
+// Création d'un compte permanent (ou nouveau mot de passe d'un compte existant).
+let userDlgFor = null;
+function openUserDlg(user) {
+  userDlgFor = user;
+  $('#userDlgTitle').textContent = user ? `Nouveau mot de passe pour ${user.username}` : 'Créer un compte';
+  $('#userDlgIntro').textContent = user
+    ? 'Choisis-en un nouveau et donne-le à la personne : elle pourra le changer dans l\'onglet Compte. Ses appareils restent connectés.'
+    : 'Le compte est permanent (pas d\'invitation qui expire). Donne l\'identifiant et le mot de passe à la personne : elle pourra changer de mot de passe ensuite.';
+  $('#newUserName').closest('.field').hidden = !!user;
+  $('#newUserAdminRow').hidden = !!user;
+  $('#newUserName').value = '';
+  $('#newUserPw').value = '';
+  $('#newUserAdmin').checked = false;
+  $('#userDlgError').textContent = '';
+  $('#userDlgSubmit').textContent = user ? 'Enregistrer' : 'Créer le compte';
+  $('#userDlg').showModal();
+  setTimeout(() => (user ? $('#newUserPw') : $('#newUserName')).focus(), 30);
+}
+$('#createUserBtn').addEventListener('click', () => openUserDlg(null));
+$('#newUserGen').addEventListener('click', () => {
+  const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const r = crypto.getRandomValues(new Uint8Array(14));
+  $('#newUserPw').value = Array.from(r, (x) => abc[x % abc.length]).join('');
+  $('#newUserPw').type = 'text';
+});
+$('#userForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#userDlgError').textContent = '';
+  const btn = $('#userDlgSubmit');
+  btn.disabled = true;
+  try {
+    if (userDlgFor) {
+      await api(`/api/admin/users/${userDlgFor.id}/password`, { password: $('#newUserPw').value });
+      toast('Mot de passe changé ✓');
+    } else {
+      await api('/api/admin/users', { username: $('#newUserName').value.trim(), password: $('#newUserPw').value, admin: $('#newUserAdmin').checked });
+      toast('Compte créé ✓');
+    }
+    $('#userDlg').close();
+    loadUsers();
+  } catch (err) {
+    $('#userDlgError').textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// Réglages du serveur : durée de l'activité, Crafty.
+async function loadAdminSettings() {
+  try {
+    const s = await api('/api/admin/settings');
+    $('#historyHours').value = String(s.historyHours);
+    $('#craftyUrl').value = s.craftyUrl;
+    $('#craftyExts').value = s.craftyExts.join(', ');
+    $('#craftyError').textContent = '';
+  } catch (err) { toast(err.message); }
+}
+async function saveAdminSettings(patch, okMsg) {
+  const s = await api('/api/admin/settings', patch, 'PUT');
+  applySettings(s);
+  toast(okMsg);
+  return s;
+}
+$('#historyHours').addEventListener('change', () => {
+  saveAdminSettings({ historyHours: Number($('#historyHours').value) }, 'Durée enregistrée ✓').catch((err) => toast(err.message));
+});
+$('#craftyForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#craftyError').textContent = '';
+  try {
+    const s = await saveAdminSettings({ craftyUrl: $('#craftyUrl').value, craftyExts: $('#craftyExts').value }, 'Crafty enregistré ✓');
+    $('#craftyUrl').value = s.craftyUrl;
+    $('#craftyExts').value = s.craftyExts.join(', ');
+  } catch (err) { $('#craftyError').textContent = err.message; }
 });
 
 $('#inviteBtn').addEventListener('click', async () => {
@@ -1007,7 +1316,6 @@ window.addEventListener('scroll', onScroll, { passive: true });
 
 // ================================================================ démarrage
 async function boot() {
-  clearTempFiles();
   let status;
   try {
     status = await api('/api/auth/status');

@@ -60,7 +60,14 @@ async function createSink(meta) {
       const w = await fh.createWritable();
       return {
         write: (d) => w.write(d),
-        finish: async () => { await w.close(); return new File([await fh.getFile()], meta.name, { type: meta.type || '' }); },
+        finish: async () => {
+          await w.close();
+          const file = new File([await fh.getFile()], meta.name, { type: meta.type || '' });
+          // Le navigateur peut garder ce fichier par simple référence (dans l'activité, IndexedDB) :
+          // son nom permet de ne pas l'effacer tant qu'il y figure.
+          file.tossyTemp = fh.name;
+          return file;
+        },
         abort: () => { w.abort?.().catch(() => {}); root.removeEntry(fh.name).catch(() => {}); },
       };
     } catch { /* repli mémoire */ }
@@ -73,11 +80,19 @@ async function createSink(meta) {
   };
 }
 
-export async function clearTempFiles() {
+/** Efface les fichiers reçus temporaires, sauf ceux de `keep` (encore dans l'activité). */
+export async function clearTempFiles(keep = new Set()) {
   try {
     const root = await navigator.storage.getDirectory();
-    for await (const name of root.keys()) if (name.startsWith('rx-')) await root.removeEntry(name).catch(() => {});
+    const names = [];
+    for await (const name of root.keys()) if (name.startsWith('rx-') && !keep.has(name)) names.push(name);
+    for (const name of names) await root.removeEntry(name).catch(() => {});
   } catch { /* pas d'OPFS */ }
+}
+
+export async function removeTempFile(name) {
+  if (!name || !name.startsWith('rx-')) return;
+  try { await (await navigator.storage.getDirectory()).removeEntry(name); } catch { /* déjà effacé */ }
 }
 
 /**
