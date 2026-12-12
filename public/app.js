@@ -815,7 +815,8 @@ function statusHtml(t, pct) {
 // ou une miniature ne sont pas interrompues par la progression d'un autre transfert.
 const rowCache = new Map();
 function renderTransfers() {
-  $('#activitySection').hidden = !transfers.length;
+  $('#activityEmpty').hidden = transfers.length > 0;
+  $('#clearBtn').hidden = !transfers.length;
   const next = new Map();
   const nodes = transfers.map((t) => {
     const html = rowHtml(t);

@@ -14,6 +14,7 @@
     <!-- Premier lancement : adresse du serveur -->
     <ScrollView
         android:id="@+id/setup"
+        android:overScrollMode="never"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true"

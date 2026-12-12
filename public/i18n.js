@@ -90,6 +90,7 @@ export const EN = {
   '+ Ajouter un appareil': '+ Add a device',
   'Activité': 'Activity',
   'Tout effacer': 'Clear all',
+  "Rien pour l'instant. Les fichiers, liens et textes que tu envoies ou reçois s'afficheront ici.": 'Nothing yet. The files, links and texts you send or receive will show up here.',
   'Lâche pour envoyer': 'Drop to send',
   'Fermer': 'Close',
   "Scanne ce QR code avec l'appareil photo de ton autre appareil : il sera connecté à ton compte, sans mot de passe.":
