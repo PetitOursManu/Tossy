@@ -856,7 +856,7 @@ function rowHtml(t) {
       if (pv && pv !== 'audio' && !(pv === 'pdf' && android)) acts.push(b('view', 'eye', 'Aperçu'));
       if (t.dir === 'in') acts.push(android ? b('open', 'open', 'Ouvrir') : `<a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener" title="Ouvrir" aria-label="Ouvrir">${ICONS.open}<span>Ouvrir</span></a>`);
       acts.push(b('reshare', 'send', t.dir === 'in' ? 'Repartager' : 'Renvoyer'));
-      if (craftyFor(t)) acts.push(b('crafty', 'crafty', 'Ouvrir dans Crafty', 'crafty'));
+      if (craftyFor(t)) acts.push(`<button class="btn crafty" data-act="crafty" data-id="${t.id}" title="Ouvrir dans Crafty" aria-label="Ouvrir dans Crafty"><img class="crafty-logo" src="${esc(settings.craftyUrl)}/brand/crafty-64.png" alt="">${ICONS.crafty}<span>Ouvrir dans Crafty</span></button>`);
       if (!android && canShareFile(t)) acts.push(b('share', 'share', 'Partager'));
     }
   }
@@ -887,6 +887,10 @@ const fileOf = (t) => (t.blob instanceof File && t.blob.name === t.name ? t.blob
 const canShareFile = (t) => !!navigator.canShare && t.blob.size < 200 * 1024 * 1024 && (() => { try { return navigator.canShare({ files: [fileOf(t)] }); } catch { return false; } })();
 const craftyFor = (t) => !!settings.craftyUrl && settings.craftyExts.includes(extOf(t.name));
 
+// logo de Crafty pris sur son serveur ; s'il ne charge pas, le bouton garde son icône dessinée.
+$('#transfers').addEventListener('error', (e) => {
+  if (e.target.classList?.contains('crafty-logo')) e.target.closest('.btn')?.classList.add('no-logo');
+}, true);
 $('#transfers').addEventListener('click', async (e) => {
   const el = e.target.closest('[data-act], a[download]');
   if (!el) return;
