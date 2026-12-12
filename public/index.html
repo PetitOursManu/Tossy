@@ -5,8 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Tossy</title>
   <meta name="description" content="Envoie tes fichiers d'un appareil à l'autre, en local ou à distance.">
-  <meta name="theme-color" content="#E10D67" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#E10D67" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#E10D67">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/favicon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-180.png">
@@ -25,6 +24,11 @@
         for (var i = 0; i < ls.length; i++) { var c = String(ls[i] || '').slice(0, 2).toLowerCase(); if (c === 'fr' || c === 'en') { lang = c; break; } }
       }
       window.tossyLang = lang;
+      // Thème : clair par défaut ; sombre ou automatique (celui de l'appareil) si choisi dans les réglages.
+      var theme = 'light';
+      try { theme = localStorage.getItem('tossy:theme') || 'light'; } catch (e) { /* stockage indisponible */ }
+      if (theme === 'auto') theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
       document.documentElement.lang = lang;
       var en = lang === 'en';
       var errors = [];
@@ -276,8 +280,16 @@
           <button id="notifBtn" class="btn soft small" hidden>Activer</button>
         </div>
       </div>
-      <p class="group-title">Langue</p>
+      <p class="group-title">Affichage</p>
       <div class="group">
+        <label class="row-item">
+          <span class="ri-text"><span class="ri-title">Thème</span><span class="ri-sub">Le sombre assombrit l'activité et les fenêtres.</span></span>
+          <select id="themeSelect" class="ri-select">
+            <option value="light">Clair</option>
+            <option value="dark">Sombre</option>
+            <option value="auto">Automatique (celui de l'appareil)</option>
+          </select>
+        </label>
         <label class="row-item">
           <span class="ri-text"><span class="ri-title">Langue de l'interface</span><span class="ri-sub">Automatique : celle de ton navigateur.</span></span>
           <select id="langSelect" class="ri-select"></select>

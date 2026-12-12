@@ -1079,6 +1079,7 @@ function openSettings(tab) {
   $('#nameInput').value = store.name;
   $('#autoSaveInput').checked = store.autoSave;
   $('#langSelect').value = langPref();
+  $('#themeSelect').value = themePref();
   renderNotif();
   $('#pwError').textContent = '';
   $('#pwForm').closest('details').open = false;
@@ -1120,6 +1121,21 @@ $('#autoSaveInput').addEventListener('change', () => { store.autoSave = $('#auto
 $('#langSelect').innerHTML = [['auto', t('Automatique ({lang})', { lang: LANGS[browserLang()] })], ...Object.entries(LANGS)]
   .map(([v, label]) => `<option value="${v}">${esc(label)}</option>`).join('');
 $('#langSelect').addEventListener('change', () => { setLangPref($('#langSelect').value); location.reload(); });
+// Thème : clair par défaut (comme les maquettes), sombre, ou celui de l'appareil. Appliqué tout de suite.
+const THEME_KEY = 'tossy:theme';
+const darkQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
+const themePref = () => { try { return localStorage.getItem(THEME_KEY) || 'light'; } catch { return 'light'; } };
+function applyTheme() {
+  const p = themePref();
+  const dark = p === 'dark' || (p === 'auto' && !!darkQuery?.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+}
+darkQuery?.addEventListener?.('change', applyTheme);
+$('#themeSelect').addEventListener('change', () => {
+  try { localStorage.setItem(THEME_KEY, $('#themeSelect').value); } catch { /* stockage indisponible */ }
+  applyTheme();
+});
+applyTheme();
 $('#changeServerBtn').addEventListener('click', () => android?.changeServer());
 $('#notifBtn').addEventListener('click', async () => { await askNotifications(); renderNotif(); });
 

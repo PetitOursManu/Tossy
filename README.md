@@ -111,7 +111,7 @@ L'activité est gardée sur l'appareil (fichiers compris, jusqu'à 512 Mo chacun
 
 Rangés en onglets :
 
-- **Général** : nom de l'appareil, enregistrement automatique, notifications, langue (et, dans l'appli Android, l'adresse du serveur).
+- **Général** : nom de l'appareil, enregistrement automatique, notifications, thème (clair par défaut, sombre ou celui de l'appareil), langue (et, dans l'appli Android, l'adresse du serveur).
 - **Appareils** : tous les appareils du compte. **Retirer** un appareil (téléphone perdu, PC qu'on ne veut plus) le déconnecte aussitôt du compte.
 - **Compte** : changer de mot de passe, se déconnecter.
 - **Admin** (administrateur) : comptes (création, invitation, nouveau mot de passe, suppression), durée de l'activité, Crafty.
