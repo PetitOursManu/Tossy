@@ -756,6 +756,7 @@ function deviceCard(d) {
   return `<article class="card device ${d.online ? 'online' : 'offline'}${last ? ' last' : ''}" data-id="${esc(d.id)}">
     <div class="dev-head">
       <div class="tile">${ICONS[d.kind] || ICONS.desktop}</div>
+      <svg class="target" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><circle cx="20" cy="20" r="10"/><circle cx="20" cy="20" r="3.5"/></svg>
       <div class="dev-text">
         <div class="dev-name"><h3>${esc(d.name)}</h3>${last ? `<span class="tag">${t('Dernier')}</span>` : ''}</div>
         <p class="dev-sub">${KIND_LABEL[d.kind] || t('Appareil')}</p>
@@ -764,7 +765,7 @@ function deviceCard(d) {
     </div>
     <div class="dev-actions">
       <button class="btn primary" data-act="files">${ICONS.clip} ${t('Envoyer un fichier')}</button>
-      <button class="btn soft" data-act="text">${ICONS.note} ${t('Texte')}</button>
+      <button class="btn soft" data-act="text" title="${t('Texte')}" aria-label="${t('Texte')}">${ICONS.note}<span>${t('Texte')}</span></button>
     </div>
   </article>`;
 }
@@ -775,7 +776,7 @@ function render() {
   $('#emptyState').hidden = has || !devicesKnown;
   const sorted = [...devices].sort((a, b) => (b.id === store.lastTarget) - (a.id === store.lastTarget) || b.online - a.online);
   $('#devices').innerHTML = has
-    ? sorted.map(deviceCard).join('') + `<button class="add-device" data-link>${ICONS.plus} ${t('Ajouter un appareil')}</button>`
+    ? sorted.map(deviceCard).join('') + `<button class="add-device" data-link>${ICONS.plus}<span>${t('Ajouter un appareil')}</span><small>${t('un QR code à scanner, sans mot de passe')}</small></button>`
     : '';
   $('#devices').hidden = !has;
   const mobile = store.kind !== 'desktop';

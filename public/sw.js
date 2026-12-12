@@ -4,7 +4,8 @@
 const VERSION = new URL(location.href).searchParams.get('v') || 'dev';
 const CACHE = `tossy-${VERSION}`;
 const ASSETS = ['styles.css', 'app.js', 'rtc.js', 'idb.js', 'history.js', 'i18n.js', 'vendor/qrcode.js'].map((f) => `/v/${VERSION}/${f}`);
-const SHELL = ['/', ...ASSETS, '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-64.png'];
+const SHELL = ['/', ...ASSETS, '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-64.png',
+  '/fonts/figtree-latin.woff2', '/fonts/bricolage-latin.woff2'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

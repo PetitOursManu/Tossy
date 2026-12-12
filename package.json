@@ -1,6 +1,6 @@
 {
   "name": "tossy",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Tossy — envoie tes fichiers d un appareil à l autre, en local ou à distance",
   "main": "server/index.js",
   "scripts": {
@@ -11,6 +11,8 @@
   "license": "UNLICENSED",
   "type": "module",
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/figtree": "^5.3.1",
     "qrcode-generator": "^2.0.4",
     "ws": "^8.23.1"
   },

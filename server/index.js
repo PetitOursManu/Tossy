@@ -275,10 +275,15 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
 };
 
 const STATIC_ALIASES = {
   '/vendor/qrcode.js': path.join(ROOT, 'node_modules', 'qrcode-generator', 'dist', 'qrcode.js'),
+  // Polices de l'interface (licence SIL OFL), servies par Tossy lui-même plutôt que par un service tiers.
+  ...Object.fromEntries([['bricolage', 'bricolage-grotesque'], ['figtree', 'figtree']].flatMap(([short, pkg]) =>
+    ['latin', 'latin-ext'].map((range) => [`/fonts/${short}-${range}.woff2`,
+      path.join(ROOT, 'node_modules', '@fontsource-variable', pkg, 'files', `${pkg}-${range}-wght-normal.woff2`)]))),
 };
 
 class HttpError extends Error {

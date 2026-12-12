@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#FFF6F1</color>
+    <!-- Palette de la refonte « lancer » : sol framboise, papier clair, orange pour les actions. -->
+    <color name="bg">#FCFAFB</color>
     <color name="card">#FFFFFF</color>
-    <color name="ink">#2A1720</color>
-    <color name="muted">#7A6670</color>
-    <color name="field">#FBF5F7</color>
-    <color name="line">#122A1720</color>
-    <color name="accent">#E2385F</color>
-    <color name="danger">#C81E3A</color>
-    <color name="grad_start">#FF8A1F</color>
-    <color name="grad_mid">#F23D5C</color>
-    <color name="grad_end">#EE0A6E</color>
+    <color name="ink">#3A0620</color>
+    <color name="muted">#8C5A71</color>
+    <color name="field">#FCFAFB</color>
+    <color name="line">#F3DCE6</color>
+    <color name="accent">#C20A58</color>
+    <color name="danger">#D1263A</color>
+    <color name="status_bg">#E10D67</color>
+    <color name="grad_start">#F26B00</color>
+    <color name="grad_mid">#F26B00</color>
+    <color name="grad_end">#F26B00</color>
 </resources>

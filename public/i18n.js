@@ -59,7 +59,9 @@ export function translatePage(root = document) {
 export const EN = {
   // ---- page
   "Envoie tes fichiers d'un appareil à l'autre, en local ou à distance.": 'Send your files from one device to another, nearby or far away.',
-  "Tes fichiers, d'un appareil à l'autre.": 'Your files, from one device to another.',
+  "Tes fichiers, d'un appareil <span>à l'autre.</span>": 'Your files, from one device <span>to another.</span>',
+  "Vise un appareil, c'est parti : réseau local d'abord, serveur en secours.": 'Aim at a device and off it goes: local network first, the server as backup.',
+  'un QR code à scanner, sans mot de passe': 'a QR code to scan, no password',
   'Connexion': 'Sign in',
   'Code de configuration': 'Setup code',
   "Code d'appareil": 'Device code',
