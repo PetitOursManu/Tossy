@@ -1,6 +1,10 @@
 import { createRtc, clearTempFiles, removeTempFile } from './rtc.js';
 import { takeShares } from './idb.js';
 import { loadHistory, putItem, deleteItems, clearHistory } from './history.js';
+import { t, tn, lang, locale, LANGS, langPref, setLangPref, browserLang, translatePage } from './i18n.js';
+
+translatePage();
+const tr = t; // même fonction, pour les endroits où « t » désigne un transfert
 
 // ================================================================ utilitaires
 const $ = (s, el = document) => el.querySelector(s);
@@ -11,18 +15,19 @@ const rid = (n = 16) => {
 };
 const fmtSize = (b) => {
   if (b == null) return '';
-  const u = ['o', 'Ko', 'Mo', 'Go', 'To'];
+  const u = lang === 'fr' ? ['o', 'Ko', 'Mo', 'Go', 'To'] : ['B', 'KB', 'MB', 'GB', 'TB'];
   let i = 0;
   while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
-  return `${b < 10 && i ? b.toFixed(1) : Math.round(b)} ${u[i]}`.replace('.', ',');
+  const s = `${b < 10 && i ? b.toFixed(1) : Math.round(b)} ${u[i]}`;
+  return lang === 'fr' ? s.replace('.', ',') : s;
 };
 const timeAgo = (t) => {
-  if (!t) return 'jamais vu';
+  if (!t) return tr('jamais vu');
   const s = (Date.now() - t) / 1000;
-  if (s < 60) return 'vu à l\'instant';
-  if (s < 3600) return `vu il y a ${Math.round(s / 60)} min`;
-  if (s < 86400) return `vu il y a ${Math.round(s / 3600)} h`;
-  return `vu il y a ${Math.round(s / 86400)} j`;
+  if (s < 60) return tr('vu à l\'instant');
+  if (s < 3600) return tr('vu il y a {n} min', { n: Math.round(s / 60) });
+  if (s < 86400) return tr('vu il y a {n} h', { n: Math.round(s / 3600) });
+  return tr('vu il y a {n} j', { n: Math.round(s / 86400) });
 };
 const isUrl = (t) => /^https?:\/\/\S+$/i.test(t.trim());
 const extOf = (name) => (/\.([a-z0-9]{1,12})$/i.exec(name || '')?.[1] || '').toLowerCase();
@@ -60,11 +65,11 @@ async function api(url, body, method) {
     body: body ? JSON.stringify(body) : undefined,
     credentials: 'same-origin',
     signal: ctrl.signal,
-  }).catch((e) => { throw new Error(e.name === 'AbortError' ? 'Le serveur ne répond pas' : 'Serveur injoignable'); })
+  }).catch((e) => { throw new Error(t(e.name === 'AbortError' ? 'Le serveur ne répond pas' : 'Serveur injoignable')); })
     .finally(() => clearTimeout(timer));
   let data = {};
   try { data = await r.json(); } catch { /* vide */ }
-  if (!r.ok) throw Object.assign(new Error(data.error || `Erreur ${r.status}`), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(data.error ? t(data.error) : t('Erreur {status}', { status: r.status })), { status: r.status });
   return data;
 }
 
@@ -90,7 +95,7 @@ const ICONS = {
   cloud: svg('<path d="M17.5 19H7a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 11 4 4 0 0 1 17.5 19Z"/>', 'stroke-width="2.4"'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>'),
 };
-const KIND_LABEL = { phone: 'Téléphone', tablet: 'Tablette', desktop: 'Ordinateur' };
+const KIND_LABEL = { phone: t('Téléphone'), tablet: t('Tablette'), desktop: t('Ordinateur') };
 
 // ================================================================ identité de l'appareil
 // Dans l'appli Android, la page dispose d'un pont vers Android (enregistrement, partages, notifications).
@@ -105,7 +110,7 @@ function guessKind() {
 function guessName() {
   if (android) return android.deviceName();
   const os = /Android/i.test(ua) ? 'Android' : /iPhone/i.test(ua) ? 'iPhone' : /iPad/i.test(ua) ? 'iPad'
-    : /Windows/i.test(ua) ? 'PC Windows' : /Mac OS X/i.test(ua) ? 'Mac' : /CrOS/i.test(ua) ? 'Chromebook' : /Linux/i.test(ua) ? 'PC Linux' : 'Appareil';
+    : /Windows/i.test(ua) ? t('PC Windows') : /Mac OS X/i.test(ua) ? 'Mac' : /CrOS/i.test(ua) ? 'Chromebook' : /Linux/i.test(ua) ? t('PC Linux') : t('Appareil');
   const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
     : /SamsungBrowser/.test(ua) ? 'Samsung' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
   return br ? `${os} · ${br}` : os;
@@ -151,21 +156,21 @@ if (new URLSearchParams(location.search).has('r')) history.replaceState(null, ''
 // ================================================================ connexion au compte
 let authMode = 'login';
 const AUTH_MODES = {
-  login: { title: 'Connexion', submit: 'Se connecter', alt: true },
+  login: { title: t('Connexion'), submit: t('Se connecter'), alt: true },
   setup: {
-    title: 'Bienvenue sur ton Tossy',
-    intro: 'Crée le compte administrateur. Le code de configuration est affiché dans les logs du serveur (dans Coolify : ta ressource → Logs).',
-    submit: 'Créer mon compte',
+    title: t('Bienvenue sur ton Tossy'),
+    intro: t('Crée le compte administrateur. Le code de configuration est affiché dans les logs du serveur (dans Coolify : ta ressource → Logs).'),
+    submit: t('Créer mon compte'),
   },
   register: {
-    title: 'Créer ton compte',
-    intro: 'Tu as été invité sur ce Tossy. Choisis un identifiant et un mot de passe.',
-    submit: 'Créer mon compte',
+    title: t('Créer ton compte'),
+    intro: t('Tu as été invité sur ce Tossy. Choisis un identifiant et un mot de passe.'),
+    submit: t('Créer mon compte'),
   },
   link: {
-    title: 'Code d\'appareil',
-    intro: 'Tape le code affiché sous le QR code, sur ton appareil déjà connecté.',
-    submit: 'Connecter cet appareil',
+    title: t('Code d\'appareil'),
+    intro: t('Tape le code affiché sous le QR code, sur ton appareil déjà connecté.'),
+    submit: t('Connecter cet appareil'),
     back: true,
   },
 };
@@ -203,10 +208,10 @@ $('#authForm').addEventListener('submit', async (e) => {
   let url, body;
   if (authMode === 'link') {
     const code = $('#linkCode').value.trim();
-    if (code.length < 4) { $('#authError').textContent = 'Tape le code à 6 caractères'; return; }
+    if (code.length < 4) { $('#authError').textContent = t('Tape le code à 6 caractères'); return; }
     url = '/api/auth/link'; body = { code };
   } else {
-    if (!username || !password) { $('#authError').textContent = 'Remplis l\'identifiant et le mot de passe'; return; }
+    if (!username || !password) { $('#authError').textContent = t('Remplis l\'identifiant et le mot de passe'); return; }
     url = `/api/auth/${authMode}`;
     body = { username, password };
     if (authMode === 'setup') body.setupCode = $('#setupCode').value;
@@ -228,7 +233,7 @@ $('#authBack').addEventListener('click', () => showAuth('login'));
 $('#pwToggle').addEventListener('click', () => {
   const show = $('#password').type === 'password';
   $('#password').type = show ? 'text' : 'password';
-  $('#pwToggle').textContent = show ? 'Masquer' : 'Afficher';
+  $('#pwToggle').textContent = t(show ? 'Masquer' : 'Afficher');
 });
 
 function startApp(user) {
@@ -294,9 +299,9 @@ function connect() {
     if (ws !== sock) return;
     setConnected(false);
     if (stopped) return;
-    if (e.code === 4401) { signedOut('Cet appareil a été déconnecté de ton compte.'); return; }
+    if (e.code === 4401) { signedOut(t('Cet appareil a été déconnecté de ton compte.')); return; }
     if (e.code === 4001) {
-      showBanner('Tossy est ouvert ailleurs (un autre onglet ?).', 'Utiliser ici', () => { hideBanner(); connect(); });
+      showBanner(t('Tossy est ouvert ailleurs (un autre onglet ?).'), t('Utiliser ici'), () => { hideBanner(); connect(); });
       return;
     }
     setTimeout(connect, Math.min(1000 * 2 ** retry++, 15000));
@@ -326,7 +331,7 @@ function onServer(m) {
       break;
     case 'linked':
       if ($('#linkDlg').open) $('#linkDlg').close();
-      toast(`« ${m.name} » est connecté ✓`);
+      toast(t('« {name} » est connecté ✓', { name: m.name }));
       askNotifications();
       break;
     case 'signal':
@@ -350,7 +355,7 @@ function onServer(m) {
 
 function setConnected(on) {
   $('#statusDot').classList.toggle('on', on);
-  $('#meBtn').title = on ? 'Connecté' : 'Connexion au serveur…';
+  $('#meBtn').title = t(on ? 'Connecté' : 'Connexion au serveur…');
 }
 
 // ================================================================ transferts
@@ -358,7 +363,7 @@ const rtc = createRtc({
   getIceServers: () => iceServers,
   sendSignal: (to, data) => wsSend({ type: 'signal', to, data }),
   onIncoming: (from) => {
-    const peer = members.find((d) => d.id === from)?.name || 'Appareil';
+    const peer = members.find((d) => d.id === from)?.name || tr('Appareil');
     let items = [];
     let mode = null;
     return {
@@ -372,9 +377,9 @@ const rtc = createRtc({
         if (!t) return;
         update(t, { status: 'done', done: t.size, temp: file.tossyTemp, ...withBlob(file) });
         if (store.autoSave) download(t);
-        notify('Fichier reçu', `${t.name} — de ${peer}`);
+        notify(tr('Fichier reçu'), tr('{name} — de {peer}', { name: t.name, peer }));
       },
-      onError: (err, i) => items.slice(i).forEach((t) => t.status !== 'done' && update(t, { status: 'error', error: err.message })),
+      onError: (err, i) => items.slice(i).forEach((t) => t.status !== 'done' && update(t, { status: 'error', error: tr(err.message) })),
     };
   },
 });
@@ -426,7 +431,7 @@ async function restoreHistory() {
       if (it.temp) keep.add(it.temp);
       if (it.blob) Object.assign(it, withBlob(it.blob));
       else if (it.local) { it.local = false; it.gone = it.kind !== 'text'; }
-      if (ACTIVE.includes(it.status)) Object.assign(it, { status: 'error', error: 'interrompu' });
+      if (ACTIVE.includes(it.status)) Object.assign(it, { status: 'error', error: tr('interrompu') });
       transfers.push(it);
     }
     transfers.sort((a, b) => b.at - a.at);
@@ -479,7 +484,7 @@ async function sendFilesTo(dev, fileList) {
 function uploadDrop(dev, file, t) {
   return new Promise((resolve) => {
     if (file.size > maxDropBytes) {
-      update(t, { status: 'error', error: `trop gros pour le relais (max ${fmtSize(maxDropBytes)})` });
+      update(t, { status: 'error', error: tr('trop gros pour le relais (max {size})', { size: fmtSize(maxDropBytes) }) });
       return resolve();
     }
     update(t, { mode: 'relay', status: 'sending', done: 0, startAt: 0, rate: 0 });
@@ -487,18 +492,18 @@ function uploadDrop(dev, file, t) {
     x.open('POST', '/api/drop');
     x.setRequestHeader('X-Tossy-From', store.deviceId);
     x.setRequestHeader('X-Tossy-To', dev.id);
-    x.setRequestHeader('X-Tossy-Name', encodeURIComponent(file.name || 'fichier'));
+    x.setRequestHeader('X-Tossy-Name', encodeURIComponent(file.name || tr('fichier')));
     x.setRequestHeader('X-Tossy-Type', file.type || 'application/octet-stream');
     x.upload.onprogress = (e) => progress(t, e.loaded);
     x.onload = () => {
       let r = {};
       try { r = JSON.parse(x.responseText); } catch { /* vide */ }
       if (x.status === 200) update(t, { status: r.online ? 'relayed' : 'waiting', dropId: r.id, done: file.size });
-      else update(t, { status: 'error', error: r.error || `erreur ${x.status}` });
-      if (x.status === 401) signedOut('Ta session a expiré, reconnecte-toi.');
+      else update(t, { status: 'error', error: r.error ? tr(r.error) : tr('erreur {status}', { status: x.status }) });
+      if (x.status === 401) signedOut(tr('Ta session a expiré, reconnecte-toi.'));
       resolve();
     };
-    x.onerror = () => { update(t, { status: 'error', error: 'réseau indisponible' }); resolve(); };
+    x.onerror = () => { update(t, { status: 'error', error: tr('réseau indisponible') }); resolve(); };
     x.send(file);
   });
 }
@@ -509,7 +514,7 @@ function sendTextTo(dev, text) {
   store.lastTarget = dev.id; save();
   const ref = rid(6);
   const t = addTransfer({ dir: 'out', kind: 'text', peer: dev.name, text, status: 'sending', ref });
-  if (!wsSend({ type: 'text', to: dev.id, text, ref })) update(t, { status: 'error', error: 'hors connexion' });
+  if (!wsSend({ type: 'text', to: dev.id, text, ref })) update(t, { status: 'error', error: tr('hors connexion') });
 }
 
 function markSeen(id) {
@@ -527,7 +532,7 @@ function onDrop(d) {
     addTransfer({ dir: 'in', kind: 'text', peer: d.fromName, text: d.text, status: 'done' });
     wsSend({ type: 'drop-ack', id: d.id });
     copyText(d.text, true);
-    notify(`Texte de ${d.fromName}`, d.text.slice(0, 120));
+    notify(tr('Texte de {peer}', { peer: d.fromName }), d.text.slice(0, 120));
     return;
   }
   const fetchMax = android ? 200 * 1024 * 1024 : KEEP_MAX;
@@ -535,7 +540,7 @@ function onDrop(d) {
     // Très gros fichier : il reste sur le serveur jusqu'à ce qu'on l'enregistre.
     const t = addTransfer({ dir: 'in', peer: d.fromName, name: d.name, size: d.size, mime: d.mime, done: d.size, status: 'done', mode: 'relay', url: `/api/drop/${d.id}`, dropId: d.id });
     if (store.autoSave) download(t);
-    notify('Fichier reçu', `${d.name} — de ${d.fromName}`);
+    notify(tr('Fichier reçu'), tr('{name} — de {peer}', { name: d.name, peer: d.fromName }));
     return;
   }
   // Sinon il est rapatrié sur l'appareil : aperçu, renvoi et activité gardée après un rechargement.
@@ -545,14 +550,14 @@ function onDrop(d) {
   x.responseType = 'blob';
   x.onprogress = (e) => progress(t, e.loaded);
   x.onload = () => {
-    if (x.status !== 200) { update(t, { status: 'error', error: x.status === 404 ? 'expiré ou déjà récupéré' : `erreur ${x.status}` }); return; }
+    if (x.status !== 200) { update(t, { status: 'error', error: x.status === 404 ? tr('expiré ou déjà récupéré') : tr('erreur {status}', { status: x.status }) }); return; }
     markSeen(d.id);
     const file = new File([x.response], d.name, { type: d.mime || x.response.type || '' });
     update(t, { status: 'done', done: d.size, ...withBlob(file) });
     if (store.autoSave) download(t);
-    notify('Fichier reçu', `${d.name} — de ${d.fromName}`);
+    notify(tr('Fichier reçu'), tr('{name} — de {peer}', { name: d.name, peer: d.fromName }));
   };
-  x.onerror = () => update(t, { status: 'error', error: 'réseau indisponible' });
+  x.onerror = () => update(t, { status: 'error', error: tr('réseau indisponible') });
   x.send();
 }
 
@@ -563,7 +568,7 @@ function download(t) {
   }
   const a = document.createElement('a');
   a.href = t.url;
-  a.download = t.name || 'fichier';
+  a.download = t.name || tr('fichier');
   document.body.append(a);
   a.click();
   a.remove();
@@ -577,36 +582,36 @@ async function androidSave(t, open = false) {
   update(t, { saved: true });
   try {
     if (!t.blob) {
-      android.downloadUrl(new URL(t.url, location.href).href, t.name || 'fichier', '');
+      android.downloadUrl(new URL(t.url, location.href).href, t.name || tr('fichier'), '');
       return;
     }
     const blob = t.blob;
-    const id = android.beginFile(t.name || 'fichier', blob.type || mimeOf(t.name || '') || 'application/octet-stream');
-    if (!id) throw new Error('écriture impossible');
+    const id = android.beginFile(t.name || tr('fichier'), blob.type || mimeOf(t.name || '') || 'application/octet-stream');
+    if (!id) throw new Error(tr('écriture impossible'));
     const CHUNK = 768 * 1024;
     for (let o = 0; o < blob.size; o += CHUNK) {
       const buf = new Uint8Array(await blob.slice(o, o + CHUNK).arrayBuffer());
       let bin = '';
       for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
-      if (!android.writeChunk(id, btoa(bin))) throw new Error('écriture impossible');
+      if (!android.writeChunk(id, btoa(bin))) throw new Error(tr('écriture impossible'));
     }
     android.endFile(id, open);
   } catch (err) {
-    toast(`Enregistrement impossible : ${err.message}`);
+    toast(tr('Enregistrement impossible : {error}', { error: err.message }));
   }
 }
 
 async function copyText(text, silent) {
   if (android) {
     android.copy(text);
-    toast(silent ? 'Texte reçu et copié dans le presse-papiers ✓' : 'Copié ✓');
+    toast(t(silent ? 'Texte reçu et copié dans le presse-papiers ✓' : 'Copié ✓'));
     return;
   }
   try {
     await navigator.clipboard.writeText(text);
-    toast(silent ? 'Texte reçu et copié dans le presse-papiers ✓' : 'Copié ✓');
+    toast(t(silent ? 'Texte reçu et copié dans le presse-papiers ✓' : 'Copié ✓'));
   } catch {
-    if (!silent) toast('Copie impossible : sélectionne le texte à la main');
+    if (!silent) toast(t('Copie impossible : sélectionne le texte à la main'));
   }
 }
 
@@ -619,13 +624,13 @@ function pickItem(d) {
   el.dataset.id = d.id;
   el.innerHTML = `<span class="tile">${ICONS[d.kind] || ICONS.desktop}</span>
     <span class="dev-text"><span class="dev-name"><h3>${esc(d.name)}</h3></span>
-    <span class="dev-state">${d.online ? 'En ligne' : esc(`Hors ligne · ${timeAgo(d.lastSeen)}`)}</span></span>`;
+    <span class="dev-state">${d.online ? t('En ligne') : esc(t('Hors ligne · {seen}', { seen: timeAgo(d.lastSeen) }))}</span></span>`;
   return el;
 }
 
 function chooseTarget(what) {
   if (!devices.length) {
-    toast('Ajoute d\'abord un autre appareil');
+    toast(t('Ajoute d\'abord un autre appareil'));
     openLink();
     return Promise.resolve(null);
   }
@@ -647,8 +652,9 @@ function chooseTarget(what) {
 $('#pickDlg').addEventListener('close', () => { pickResolve?.(null); pickResolve = null; });
 
 function describe(files, text) {
-  if (files?.length) return files.length === 1 ? `${files[0].name} (${fmtSize(files[0].size)})` : `${files.length} fichiers`;
-  return text ? `« ${text.slice(0, 60)}${text.length > 60 ? '…' : ''} »` : '';
+  if (files?.length) return files.length === 1 ? `${files[0].name} (${fmtSize(files[0].size)})` : tn(files.length, '{n} fichier', '{n} fichiers');
+  const short = `${text.slice(0, 60)}${text.length > 60 ? '…' : ''}`;
+  return text ? (lang === 'fr' ? `« ${short} »` : `“${short}”`) : '';
 }
 
 async function sendAnything(files, text, dev) {
@@ -674,7 +680,7 @@ async function loadShare() {
         return new File([await r.blob()], f.name, { type: f.mime });
       }));
     } catch (err) {
-      toast(`Lecture impossible : ${err.message}`);
+      toast(t('Lecture impossible : {error}', { error: err.message }));
       return;
     }
     text = s.text || '';
@@ -695,10 +701,10 @@ window.tossyAndroidShare = () => { if (me) loadShare(); };
 async function flushShare() {
   const s = pendingShare;
   if (!s) return;
-  if (!devices.length) { openLink(); toast('Ajoute un appareil : l\'envoi partira juste après'); return; }
+  if (!devices.length) { openLink(); toast(t('Ajoute un appareil : l\'envoi partira juste après')); return; }
   pendingShare = null;
   const sent = await sendAnything(s.files, s.text);
-  if (sent && devices.length === 1) toast(`Envoi vers ${devices[0].name}…`);
+  if (sent && devices.length === 1) toast(t('Envoi vers {name}…', { name: devices[0].name }));
 }
 
 // ================================================================ ajout d'un appareil (QR code)
@@ -708,7 +714,7 @@ function openLink() {
   $('#qr').innerHTML = '';
   $('#linkInfo').textContent = '';
   if (!$('#linkDlg').open) $('#linkDlg').showModal();
-  if (!wsSend({ type: 'link-create' })) $('#linkInfo').textContent = 'Pas de connexion au serveur, réessaie dans un instant.';
+  if (!wsSend({ type: 'link-create' })) $('#linkInfo').textContent = t('Pas de connexion au serveur, réessaie dans un instant.');
 }
 
 function showLinkCode(code, expires) {
@@ -724,8 +730,8 @@ function showLinkCode(code, expires) {
   const tick = () => {
     const left = Math.max(0, Math.round((expires - Date.now()) / 1000));
     $('#linkInfo').textContent = left
-      ? `Ou ouvre ${location.host}, touche « Utiliser un code d'appareil » et tape ce code. Valable ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}.`
-      : 'Code expiré — ferme et rouvre cette fenêtre.';
+      ? t('Ou ouvre {host}, touche « Utiliser un code d\'appareil » et tape ce code. Valable {time}.', { host: location.host, time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` })
+      : t('Code expiré — ferme et rouvre cette fenêtre.');
     if (!left || !$('#linkDlg').open) clearInterval(linkTimer);
   };
   tick();
@@ -751,14 +757,14 @@ function deviceCard(d) {
     <div class="dev-head">
       <div class="tile">${ICONS[d.kind] || ICONS.desktop}</div>
       <div class="dev-text">
-        <div class="dev-name"><h3>${esc(d.name)}</h3>${last ? '<span class="tag">Dernier</span>' : ''}</div>
-        <p class="dev-sub">${KIND_LABEL[d.kind] || 'Appareil'}</p>
-        <p class="dev-state">${d.online ? 'En ligne' : esc(`Hors ligne · ${timeAgo(d.lastSeen)} — recevra à sa prochaine ouverture`)}</p>
+        <div class="dev-name"><h3>${esc(d.name)}</h3>${last ? `<span class="tag">${t('Dernier')}</span>` : ''}</div>
+        <p class="dev-sub">${KIND_LABEL[d.kind] || t('Appareil')}</p>
+        <p class="dev-state">${d.online ? t('En ligne') : esc(t('Hors ligne · {seen} — recevra à sa prochaine ouverture', { seen: timeAgo(d.lastSeen) }))}</p>
       </div>
     </div>
     <div class="dev-actions">
-      <button class="btn primary" data-act="files">${ICONS.clip} Envoyer un fichier</button>
-      <button class="btn soft" data-act="text">${ICONS.note} Texte</button>
+      <button class="btn primary" data-act="files">${ICONS.clip} ${t('Envoyer un fichier')}</button>
+      <button class="btn soft" data-act="text">${ICONS.note} ${t('Texte')}</button>
     </div>
   </article>`;
 }
@@ -769,37 +775,37 @@ function render() {
   $('#emptyState').hidden = has || !devicesKnown;
   const sorted = [...devices].sort((a, b) => (b.id === store.lastTarget) - (a.id === store.lastTarget) || b.online - a.online);
   $('#devices').innerHTML = has
-    ? sorted.map(deviceCard).join('') + `<button class="add-device" data-link>${ICONS.plus} Ajouter un appareil</button>`
+    ? sorted.map(deviceCard).join('') + `<button class="add-device" data-link>${ICONS.plus} ${t('Ajouter un appareil')}</button>`
     : '';
   $('#devices').hidden = !has;
   const mobile = store.kind !== 'desktop';
   $('#hint').innerHTML = android
-    ? 'Depuis n\'importe quelle appli, fais <b>Partager → Tossy</b>.'
+    ? t('Depuis n\'importe quelle appli, fais <b>Partager → Tossy</b>.')
     : mobile
-    ? 'Depuis n\'importe quelle appli, fais <b>Partager → Tossy</b> (installe l\'appli d\'abord).'
-    : 'Glisse des fichiers ici, colle avec <kbd>Ctrl+V</kbd>, ou fais <b>Partager → Tossy</b> sur Android.';
+    ? t('Depuis n\'importe quelle appli, fais <b>Partager → Tossy</b> (installe l\'appli d\'abord).')
+    : t('Glisse des fichiers ici, colle avec <kbd>Ctrl+V</kbd>, ou fais <b>Partager → Tossy</b> sur Android.');
   $('#hint').hidden = !has;
   renderMembers();
   renderTransfers();
 }
 
 const MODE = {
-  lan: `<span class="badge lan">${ICONS.bolt} Réseau local</span>`,
-  p2p: '<span class="badge p2p">Direct</span>',
-  turn: `<span class="badge turn">${ICONS.cloud} Relais</span>`,
-  relay: `<span class="badge relay">${ICONS.cloud} Via le serveur</span>`,
+  lan: `<span class="badge lan">${ICONS.bolt} ${t('Réseau local')}</span>`,
+  p2p: `<span class="badge p2p">${t('Direct')}</span>`,
+  turn: `<span class="badge turn">${ICONS.cloud} ${t('Relais')}</span>`,
+  relay: `<span class="badge relay">${ICONS.cloud} ${t('Via le serveur')}</span>`,
 };
 
 function statusHtml(t, pct) {
   switch (t.status) {
-    case 'connecting': return '<span class="status">Connexion…</span>';
+    case 'connecting': return `<span class="status">${tr('Connexion…')}</span>`;
     case 'sending':
     case 'receiving': return t.size ? `<span class="status">${pct} %</span>` : '<span class="status">…</span>';
-    case 'done': return t.dir === 'in' && t.kind !== 'text' ? '' : '<span class="status ok">✓ Terminé</span>';
-    case 'relayed': return '<span class="status ok">✓ Envoyé</span>';
-    case 'waiting': return '<span class="status">En attente<br>de récupération</span>';
-    case 'delivered': return '<span class="status ok">✓ Récupéré</span>';
-    case 'error': return '<span class="status error">Échec</span>';
+    case 'done': return t.dir === 'in' && t.kind !== 'text' ? '' : `<span class="status ok">${tr('✓ Terminé')}</span>`;
+    case 'relayed': return `<span class="status ok">${tr('✓ Envoyé')}</span>`;
+    case 'waiting': return `<span class="status">${tr('En attente<br>de récupération')}</span>`;
+    case 'delivered': return `<span class="status ok">${tr('✓ Récupéré')}</span>`;
+    case 'error': return `<span class="status error">${tr('Échec')}</span>`;
     default: return '';
   }
 }
@@ -829,39 +835,40 @@ function renderTransfers() {
 function rowHtml(t) {
   const active = ACTIVE.includes(t.status) && t.size;
   const pct = active ? Math.min(100, Math.round((t.done / t.size) * 100) || 0) : 0;
-  const who = t.dir === 'in' ? `De ${esc(t.peer)}` : `À ${esc(t.peer)}`;
+  const who = tr(t.dir === 'in' ? 'De {peer}' : 'À {peer}', { peer: esc(t.peer) });
   const isText = t.kind === 'text';
   const pv = previewKind(t);
   const meta = [
-    isText ? `${isUrl(t.text) ? 'Lien' : 'Texte'} ${t.dir === 'in' ? 'de' : 'pour'} ${esc(t.peer)}` : who,
+    isText ? tr(`${isUrl(t.text) ? 'Lien' : 'Texte'} ${t.dir === 'in' ? 'de' : 'pour'} {peer}`, { peer: esc(t.peer) }) : who,
     t.size != null ? fmtSize(t.size) : '',
     active && t.rate ? `<span class="speed">${fmtSize(t.rate)}/s</span>` : '',
     !ACTIVE.includes(t.status) ? `<span>${esc(clock(t.at))}</span>` : '',
     t.mode && MODE[t.mode] ? MODE[t.mode] : '',
     t.error ? `<span class="status error">${esc(t.error)}</span>` : '',
-    t.gone ? '<span>plus disponible ici</span>' : '',
+    t.gone ? `<span>${tr('plus disponible ici')}</span>` : '',
   ].filter(Boolean).join(' · ').replace(/ · (<span class="badge)/g, ' $1');
 
   const acts = [];
-  const b = (act, icon, label, cls = '') => `<button class="btn ${cls}" data-act="${act}" data-id="${t.id}" title="${label}" aria-label="${label}">${ICONS[icon]}<span>${label}</span></button>`;
+  const b = (act, icon, fr, cls = '') => { const label = tr(fr); return `<button class="btn ${cls}" data-act="${act}" data-id="${t.id}" title="${label}" aria-label="${label}">${ICONS[icon]}<span>${label}</span></button>`; };
+  const open = tr('Ouvrir');
   if (isText) {
     acts.push(b('copy', 'copy', 'Copier'));
-    if (isUrl(t.text)) acts.push(`<a class="btn dark" href="${esc(t.text.trim())}" target="_blank" rel="noopener noreferrer" title="Ouvrir" aria-label="Ouvrir">${ICONS.open}<span>Ouvrir</span></a>`);
+    if (isUrl(t.text)) acts.push(`<a class="btn dark" href="${esc(t.text.trim())}" target="_blank" rel="noopener noreferrer" title="${open}" aria-label="${open}">${ICONS.open}<span>${open}</span></a>`);
     acts.push(b('resend', 'send', 'Renvoyer'));
   } else if (t.status === 'done' || (t.dir === 'out' && t.blob && !ACTIVE.includes(t.status))) {
     if (t.dir === 'in' && t.url) {
-      acts.push(`<a class="btn ${t.saved ? '' : 'primary'}" href="${esc(t.url)}" download="${esc(t.name)}" data-id="${t.id}">${ICONS.save}<span>${t.saved ? 'Réenregistrer' : 'Enregistrer'}</span></a>`);
+      acts.push(`<a class="btn ${t.saved ? '' : 'primary'}" href="${esc(t.url)}" download="${esc(t.name)}" data-id="${t.id}">${ICONS.save}<span>${tr(t.saved ? 'Réenregistrer' : 'Enregistrer')}</span></a>`);
     }
     if (t.blob) {
       if (pv && pv !== 'audio' && !(pv === 'pdf' && android)) acts.push(b('view', 'eye', 'Aperçu'));
-      if (t.dir === 'in') acts.push(android ? b('open', 'open', 'Ouvrir') : `<a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener" title="Ouvrir" aria-label="Ouvrir">${ICONS.open}<span>Ouvrir</span></a>`);
+      if (t.dir === 'in') acts.push(android ? b('open', 'open', 'Ouvrir') : `<a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener" title="${open}" aria-label="${open}">${ICONS.open}<span>${open}</span></a>`);
       acts.push(b('reshare', 'send', t.dir === 'in' ? 'Repartager' : 'Renvoyer'));
-      if (craftyFor(t)) acts.push(`<button class="btn crafty" data-act="crafty" data-id="${t.id}" title="Ouvrir dans Crafty" aria-label="Ouvrir dans Crafty"><img class="crafty-logo" src="${esc(settings.craftyUrl)}/brand/crafty-64.png" alt="">${ICONS.crafty}<span>Ouvrir dans Crafty</span></button>`);
+      if (craftyFor(t)) acts.push(`<button class="btn crafty" data-act="crafty" data-id="${t.id}" title="${tr('Ouvrir dans Crafty')}" aria-label="${tr('Ouvrir dans Crafty')}"><img class="crafty-logo" src="${esc(settings.craftyUrl)}/brand/crafty-64.png" alt="">${ICONS.crafty}<span>${tr('Ouvrir dans Crafty')}</span></button>`);
       if (!android && canShareFile(t)) acts.push(b('share', 'share', 'Partager'));
     }
   }
   const icon = pv === 'image'
-    ? `<button class="ic thumb" data-act="view" data-id="${t.id}" aria-label="Aperçu de ${esc(t.name)}"><img src="${esc(t.url)}" alt="" loading="lazy"></button>`
+    ? `<button class="ic thumb" data-act="view" data-id="${t.id}" aria-label="${tr('Aperçu de {name}', { name: esc(t.name) })}"><img src="${esc(t.url)}" alt="" loading="lazy"></button>`
     : `<div class="ic">${isText ? (isUrl(t.text) ? ICONS.link : ICONS.note) : t.dir === 'in' ? ICONS.down : ICONS.up}</div>`;
   return `<li class="tr ${t.dir}${isText ? ' text' : ''}">
     <div class="tr-row">
@@ -880,10 +887,10 @@ function rowHtml(t) {
 
 const clock = (at) => {
   const d = new Date(at);
-  const hm = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  return new Date().toDateString() === d.toDateString() ? hm : `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} ${hm}`;
+  const hm = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  return new Date().toDateString() === d.toDateString() ? hm : `${d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })} ${hm}`;
 };
-const fileOf = (t) => (t.blob instanceof File && t.blob.name === t.name ? t.blob : new File([t.blob], t.name || 'fichier', { type: t.blob.type || mimeOf(t.name) }));
+const fileOf = (t) => (t.blob instanceof File && t.blob.name === t.name ? t.blob : new File([t.blob], t.name || tr('fichier'), { type: t.blob.type || mimeOf(t.name) }));
 const canShareFile = (t) => !!navigator.canShare && t.blob.size < 200 * 1024 * 1024 && (() => { try { return navigator.canShare({ files: [fileOf(t)] }); } catch { return false; } })();
 const craftyFor = (t) => !!settings.craftyUrl && settings.craftyExts.includes(extOf(t.name));
 
@@ -909,7 +916,7 @@ $('#transfers').addEventListener('click', async (e) => {
     case 'view': openViewer(t); break;
     case 'crafty': openInCrafty(t); break;
     case 'share':
-      try { await navigator.share({ files: [fileOf(t)], title: t.name }); } catch (err) { if (err.name !== 'AbortError') toast('Partage impossible'); }
+      try { await navigator.share({ files: [fileOf(t)], title: t.name }); } catch (err) { if (err.name !== 'AbortError') toast(tr('Partage impossible')); }
       break;
   }
 });
@@ -941,7 +948,7 @@ $('#viewDlg').addEventListener('close', () => { if (!$('#viewDlg').open) $('#vie
 function openInCrafty(t) {
   const origin = settings.craftyUrl;
   const win = window.open(`${origin}/import`, 'tossy-crafty');
-  if (!win) { toast('Fenêtre bloquée : autorise les fenêtres pour ce site'); return; }
+  if (!win) { toast(tr('Fenêtre bloquée : autorise les fenêtres pour ce site')); return; }
   const file = fileOf(t);
   let sent = false;
   const onMsg = (e) => {
@@ -985,7 +992,7 @@ $('#filePick').addEventListener('change', () => {
 let textTarget = null;
 function openText(dev) {
   textTarget = dev;
-  $('#textTitle').textContent = `Envoyer un texte à ${dev.name}`;
+  $('#textTitle').textContent = t('Envoyer un texte à {name}', { name: dev.name });
   $('#textInput').value = '';
   $('#textDlg').showModal();
   $('#textInput').focus();
@@ -1026,16 +1033,16 @@ window.addEventListener('drop', (e) => {
   const card = e.target.closest?.('#dropTargets .pick-item');
   const dev = card ? devices.find((d) => d.id === card.dataset.id) : devices.length === 1 ? devices[0] : null;
   if (dev) sendFilesTo(dev, files);
-  else toast('Lâche les fichiers sur l\'appareil de destination');
+  else toast(t('Lâche les fichiers sur l\'appareil de destination'));
 });
 
 function showDropOverlay() {
   const box = $('#dropTargets');
   box.innerHTML = '';
   if (devices.length === 1) {
-    $('#dropTitle').textContent = `Lâche pour envoyer à ${devices[0].name}`;
+    $('#dropTitle').textContent = t('Lâche pour envoyer à {name}', { name: devices[0].name });
   } else {
-    $('#dropTitle').textContent = 'Lâche sur l\'appareil de destination';
+    $('#dropTitle').textContent = t('Lâche sur l\'appareil de destination');
     for (const d of devices) box.append(pickItem(d));
   }
   $('#dropOverlay').hidden = false;
@@ -1070,6 +1077,7 @@ function openSettings(tab) {
   if (android) $('#serverName').textContent = android.server().replace(/^https:\/\//, '');
   $('#nameInput').value = store.name;
   $('#autoSaveInput').checked = store.autoSave;
+  $('#langSelect').value = langPref();
   renderNotif();
   $('#pwError').textContent = '';
   $('#pwForm').closest('details').open = false;
@@ -1083,7 +1091,7 @@ function renderAccount() {
   if (!me) return;
   $('#accountName').textContent = me.username;
   $('#accountAvatar').textContent = (me.username[0] || '?').toUpperCase();
-  $('#accountRole').textContent = me.admin ? 'Administrateur de ce Tossy' : 'Membre';
+  $('#accountRole').textContent = t(me.admin ? 'Administrateur de ce Tossy' : 'Membre');
   $('#membersTab').hidden = !me.admin;
 }
 
@@ -1092,10 +1100,10 @@ function renderNotif() {
   const perm = android ? android.notifState() : supported ? Notification.permission : 'unsupported';
   $('#notifBtn').hidden = perm !== 'default';
   $('#notifState').textContent = {
-    granted: 'Activées : tu es prévenu quand quelque chose arrive.',
-    denied: android ? 'Bloquées dans les réglages d\'Android (Applis → Tossy).' : 'Bloquées dans les réglages du navigateur.',
-    default: 'Être prévenu quand quelque chose arrive.',
-    unsupported: 'Non disponibles sur ce navigateur.',
+    granted: t('Activées : tu es prévenu quand quelque chose arrive.'),
+    denied: t(android ? 'Bloquées dans les réglages d\'Android (Applis → Tossy).' : 'Bloquées dans les réglages du navigateur.'),
+    default: t('Être prévenu quand quelque chose arrive.'),
+    unsupported: t('Non disponibles sur ce navigateur.'),
   }[perm];
 }
 
@@ -1107,20 +1115,24 @@ $('#nameInput').addEventListener('change', () => {
   render();
 });
 $('#autoSaveInput').addEventListener('change', () => { store.autoSave = $('#autoSaveInput').checked; save(); });
+// Langue : « Automatique » suit le navigateur ; changer de langue recharge la page.
+$('#langSelect').innerHTML = [['auto', t('Automatique ({lang})', { lang: LANGS[browserLang()] })], ...Object.entries(LANGS)]
+  .map(([v, label]) => `<option value="${v}">${esc(label)}</option>`).join('');
+$('#langSelect').addEventListener('change', () => { setLangPref($('#langSelect').value); location.reload(); });
 $('#changeServerBtn').addEventListener('click', () => android?.changeServer());
 $('#notifBtn').addEventListener('click', async () => { await askNotifications(); renderNotif(); });
 
 function renderMembers() {
   const box = $('#memberList');
-  if (!members.length) { box.innerHTML = '<div class="row-item"><span class="ri-sub">Aucun appareil pour l\'instant.</span></div>'; return; }
+  if (!members.length) { box.innerHTML = `<div class="row-item"><span class="ri-sub">${t('Aucun appareil pour l\'instant.')}</span></div>`; return; }
   const sorted = [...members].sort((a, b) => (b.id === store.deviceId) - (a.id === store.deviceId) || b.online - a.online);
   box.innerHTML = sorted.map((d) => {
     const self = d.id === store.deviceId;
-    const state = self ? 'Cet appareil' : d.online ? 'En ligne' : timeAgo(d.lastSeen).replace(/^./, (c) => c.toUpperCase());
+    const state = self ? t('Cet appareil') : d.online ? t('En ligne') : timeAgo(d.lastSeen).replace(/^./, (c) => c.toUpperCase());
     return `<div class="row-item${d.online || self ? ' online' : ''}">
       <span class="mini-tile">${ICONS[d.kind] || ICONS.desktop}</span>
       <span class="ri-text"><span class="ri-title">${esc(d.name)}</span><span class="ri-sub">${esc(state)}</span></span>
-      ${self ? '' : `<button class="btn small danger" data-forget="${esc(d.id)}">Retirer</button>`}
+      ${self ? '' : `<button class="btn small danger" data-forget="${esc(d.id)}">${t('Retirer')}</button>`}
     </div>`;
   }).join('');
 }
@@ -1128,7 +1140,7 @@ $('#memberList').addEventListener('click', (e) => {
   const b = e.target.closest('[data-forget]');
   if (!b) return;
   const d = members.find((x) => x.id === b.dataset.forget);
-  if (d && confirm(`Retirer « ${d.name} » ? Il sera déconnecté de ton compte.`)) wsSend({ type: 'forget', deviceId: d.id });
+  if (d && confirm(t('Retirer « {name} » ? Il sera déconnecté de ton compte.', { name: d.name }))) wsSend({ type: 'forget', deviceId: d.id });
 });
 
 $('#pwForm').addEventListener('submit', async (e) => {
@@ -1138,14 +1150,14 @@ $('#pwForm').addEventListener('submit', async (e) => {
     await api('/api/auth/password', { current: $('#pwCurrent').value, next: $('#pwNext').value });
     $('#pwCurrent').value = ''; $('#pwNext').value = '';
     $('#pwForm').closest('details').open = false;
-    toast('Mot de passe changé ✓');
+    toast(t('Mot de passe changé ✓'));
   } catch (err) {
     $('#pwError').textContent = err.message;
   }
 });
 
 $('#logoutBtn').addEventListener('click', async () => {
-  if (!confirm('Se déconnecter ? Cet appareil sera retiré de ton compte.')) return;
+  if (!confirm(t('Se déconnecter ? Cet appareil sera retiré de ton compte.'))) return;
   try { await api('/api/auth/logout', {}); } catch { /* on se déconnecte quand même */ }
   signedOut();
 });
@@ -1156,11 +1168,11 @@ async function loadUsers() {
     const { users } = await api('/api/admin/users');
     box.innerHTML = users.map((u) => `<div class="row-item">
       <span class="avatar small">${esc((u.username[0] || '?').toUpperCase())}</span>
-      <span class="ri-text"><span class="ri-title">${esc(u.username)}${u.me ? ' <span class="tag">toi</span>' : ''}</span>
-        <span class="ri-sub">${u.admin ? 'Administrateur · ' : ''}${u.devices} appareil${u.devices > 1 ? 's' : ''}</span></span>
+      <span class="ri-text"><span class="ri-title">${esc(u.username)}${u.me ? ` <span class="tag">${t('toi')}</span>` : ''}</span>
+        <span class="ri-sub">${u.admin ? `${t('Administrateur')} · ` : ''}${tn(u.devices, '{n} appareil', '{n} appareils')}</span></span>
       ${u.me ? '' : `<span class="ri-btns">
-        <button class="btn small soft" data-pw-user="${esc(u.id)}" data-name="${esc(u.username)}">Mot de passe</button>
-        <button class="btn small danger" data-del-user="${esc(u.id)}" data-name="${esc(u.username)}">Supprimer</button></span>`}
+        <button class="btn small soft" data-pw-user="${esc(u.id)}" data-name="${esc(u.username)}">${t('Mot de passe')}</button>
+        <button class="btn small danger" data-del-user="${esc(u.id)}" data-name="${esc(u.username)}">${t('Supprimer')}</button></span>`}
     </div>`).join('');
   } catch (err) {
     box.innerHTML = `<div class="row-item"><span class="ri-sub">${esc(err.message)}</span></div>`;
@@ -1170,7 +1182,7 @@ $('#userList').addEventListener('click', async (e) => {
   const pw = e.target.closest('[data-pw-user]');
   if (pw) return openUserDlg({ id: pw.dataset.pwUser, username: pw.dataset.name });
   const b = e.target.closest('[data-del-user]');
-  if (!b || !confirm(`Supprimer le compte « ${b.dataset.name} » ? Ses appareils seront déconnectés et ses envois en attente effacés.`)) return;
+  if (!b || !confirm(t('Supprimer le compte « {name} » ? Ses appareils seront déconnectés et ses envois en attente effacés.', { name: b.dataset.name }))) return;
   try { await api(`/api/admin/users/${b.dataset.delUser}`, null, 'DELETE'); loadUsers(); } catch (err) { toast(err.message); }
 });
 
@@ -1178,17 +1190,17 @@ $('#userList').addEventListener('click', async (e) => {
 let userDlgFor = null;
 function openUserDlg(user) {
   userDlgFor = user;
-  $('#userDlgTitle').textContent = user ? `Nouveau mot de passe pour ${user.username}` : 'Créer un compte';
+  $('#userDlgTitle').textContent = user ? t('Nouveau mot de passe pour {name}', { name: user.username }) : t('Créer un compte');
   $('#userDlgIntro').textContent = user
-    ? 'Choisis-en un nouveau et donne-le à la personne : elle pourra le changer dans l\'onglet Compte. Ses appareils restent connectés.'
-    : 'Le compte est permanent (pas d\'invitation qui expire). Donne l\'identifiant et le mot de passe à la personne : elle pourra changer de mot de passe ensuite.';
+    ? t('Choisis-en un nouveau et donne-le à la personne : elle pourra le changer dans l\'onglet Compte. Ses appareils restent connectés.')
+    : t('Le compte est permanent (pas d\'invitation qui expire). Donne l\'identifiant et le mot de passe à la personne : elle pourra changer de mot de passe ensuite.');
   $('#newUserName').closest('.field').hidden = !!user;
   $('#newUserAdminRow').hidden = !!user;
   $('#newUserName').value = '';
   $('#newUserPw').value = '';
   $('#newUserAdmin').checked = false;
   $('#userDlgError').textContent = '';
-  $('#userDlgSubmit').textContent = user ? 'Enregistrer' : 'Créer le compte';
+  $('#userDlgSubmit').textContent = t(user ? 'Enregistrer' : 'Créer le compte');
   $('#userDlg').showModal();
   setTimeout(() => (user ? $('#newUserPw') : $('#newUserName')).focus(), 30);
 }
@@ -1207,10 +1219,10 @@ $('#userForm').addEventListener('submit', async (e) => {
   try {
     if (userDlgFor) {
       await api(`/api/admin/users/${userDlgFor.id}/password`, { password: $('#newUserPw').value });
-      toast('Mot de passe changé ✓');
+      toast(t('Mot de passe changé ✓'));
     } else {
       await api('/api/admin/users', { username: $('#newUserName').value.trim(), password: $('#newUserPw').value, admin: $('#newUserAdmin').checked });
-      toast('Compte créé ✓');
+      toast(t('Compte créé ✓'));
     }
     $('#userDlg').close();
     loadUsers();
@@ -1238,13 +1250,13 @@ async function saveAdminSettings(patch, okMsg) {
   return s;
 }
 $('#historyHours').addEventListener('change', () => {
-  saveAdminSettings({ historyHours: Number($('#historyHours').value) }, 'Durée enregistrée ✓').catch((err) => toast(err.message));
+  saveAdminSettings({ historyHours: Number($('#historyHours').value) }, t('Durée enregistrée ✓')).catch((err) => toast(err.message));
 });
 $('#craftyForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('#craftyError').textContent = '';
   try {
-    const s = await saveAdminSettings({ craftyUrl: $('#craftyUrl').value, craftyExts: $('#craftyExts').value }, 'Crafty enregistré ✓');
+    const s = await saveAdminSettings({ craftyUrl: $('#craftyUrl').value, craftyExts: $('#craftyExts').value }, t('Crafty enregistré ✓'));
     $('#craftyUrl').value = s.craftyUrl;
     $('#craftyExts').value = s.craftyExts.join(', ');
   } catch (err) { $('#craftyError').textContent = err.message; }
@@ -1324,22 +1336,22 @@ async function boot() {
   try {
     status = await api('/api/auth/status');
   } catch {
-    showAuth('login', 'Serveur injoignable. Réessaie dans un instant.');
+    showAuth('login', t('Serveur injoignable. Réessaie dans un instant.'));
     setTimeout(boot, 5000);
     return;
   }
   if (status.user) {
-    if (hashInvite || hashLink) toast('Tu es déjà connecté sur cet appareil');
+    if (hashInvite || hashLink) toast(t('Tu es déjà connecté sur cet appareil'));
     return startApp(status.user);
   }
   if (hashLink) {
     try { return startApp((await api('/api/auth/link', { code: hashLink })).user); } catch (err) {
-      showAuth('link', `${err.message}. Demande un nouveau QR code.`);
+      showAuth('link', t('{error}. Demande un nouveau QR code.', { error: err.message }));
       return;
     }
   }
   if (hashInvite) return showAuth('register');
   showAuth(status.setup ? 'setup' : 'login');
 }
-boot().catch((err) => { console.error(err); window.tossyFail?.(`Erreur au démarrage : ${err.message}`); });
+boot().catch((err) => { console.error(err); window.tossyFail?.(t('Erreur au démarrage : {error}', { error: err.message })); });
 setInterval(() => { if (me && devices.some((d) => !d.online)) render(); }, 60_000);

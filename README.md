@@ -50,6 +50,7 @@ Faire passer un fichier de son téléphone à son PC, c'est souvent pénible : m
 | 🕒 **Activité gardée** | La liste et les fichiers reçus restent après un rechargement, puis s'effacent au bout de la durée choisie par l'admin (1 h à 30 jours). |
 | 🧩 **Crafty** | Un fichier reçu (PDF, Word, tableur…) s'ouvre en un geste dans [Crafty](#ouvrir-dans-crafty), dans l'application qui convient. |
 | 📷 **Ajout d'appareil sans mot de passe** | Un appareil déjà connecté affiche un QR code : on le scanne avec l'autre, et il est connecté au compte. |
+| 🌍 **Français et anglais** | La langue suit celle du navigateur (anglais si ce n'est pas le français) ; on peut la choisir dans les réglages. |
 | 📁 **Tous les fichiers** | Aucun type interdit, pas de limite de taille en direct (4 Go par défaut via le serveur). |
 
 ## Utilisation
@@ -110,7 +111,7 @@ L'activité est gardée sur l'appareil (fichiers compris, jusqu'à 512 Mo chacun
 
 Rangés en onglets :
 
-- **Général** : nom de l'appareil, enregistrement automatique, notifications (et, dans l'appli Android, l'adresse du serveur).
+- **Général** : nom de l'appareil, enregistrement automatique, notifications, langue (et, dans l'appli Android, l'adresse du serveur).
 - **Appareils** : tous les appareils du compte. **Retirer** un appareil (téléphone perdu, PC qu'on ne veut plus) le déconnecte aussitôt du compte.
 - **Compte** : changer de mot de passe, se déconnecter.
 - **Admin** (administrateur) : comptes (création, invitation, nouveau mot de passe, suppression), durée de l'activité, Crafty.
@@ -153,6 +154,8 @@ Le dossier [`android/`](android) contient une appli Android native (Kotlin). Ell
 - **enregistrement des fichiers reçus** dans *Téléchargements/Tossy* ;
 - **notifications** quand quelque chose arrive pendant que l'appli est en arrière-plan ;
 - le **nom du téléphone** est repris automatiquement.
+
+Ses écrans à elle (adresse du serveur, erreurs de connexion) sont en français sur un téléphone en français, en anglais sinon ; depuis Android 13, la langue de l'appli se choisit aussi dans les réglages du téléphone (*Applis → Tossy → Langue*).
 
 Au premier lancement, l'appli demande l'**adresse de ton serveur** (par exemple `tossy.example.com`). Aucune adresse n'est inscrite dans le code : la même appli fonctionne avec n'importe quel serveur Tossy. L'adresse se change ensuite dans ⚙️ Réglages → *Général* → *Appli Android*.
 
@@ -288,6 +291,7 @@ public/rtc.js             Transferts directs WebRTC (découpage, contrôle de d�
 public/sw.js              Service worker : installation, cache, réception du menu Partager
 public/idb.js             Passage des fichiers partagés du service worker à la page
 public/history.js         Activité gardée sur l'appareil (IndexedDB), effacée après la durée choisie
+public/i18n.js            Langue de l'interface (détection, choix) et traductions anglaises
 public/manifest.webmanifest  Manifeste PWA (dont l'entrée « share_target » pour Android)
 public/icons/             Icônes générées
 assets/logo-source.webp   Logo d'origine

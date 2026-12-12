@@ -2,20 +2,20 @@
 <resources>
     <string name="app_name">Tossy</string>
     <string name="share_label">Tossy</string>
-    <string name="tagline">Tes fichiers, d\'un appareil à l\'autre.</string>
-    <string name="setup_title">Adresse de ton Tossy</string>
-    <string name="setup_text">L\'adresse web de ton serveur Tossy, celle que tu ouvres dans le navigateur.</string>
+    <string name="tagline">Your files, from one device to another.</string>
+    <string name="setup_title">Your Tossy address</string>
+    <string name="setup_text">The web address of your Tossy server, the one you open in your browser.</string>
     <string name="setup_hint">tossy.example.com</string>
-    <string name="setup_go">Continuer</string>
-    <string name="setup_checking">Vérification…</string>
-    <string name="setup_note">Tossy fonctionne avec ton propre serveur. Le guide d\'installation est dans le dépôt GitHub du projet.</string>
-    <string name="setup_bad">Impossible de joindre un serveur Tossy à cette adresse. Vérifie-la et ta connexion.</string>
-    <string name="offline_title">Impossible de joindre ton Tossy</string>
-    <string name="offline_text">Vérifie ta connexion internet. Si le serveur redémarre, réessaie dans un instant.</string>
-    <string name="retry">Réessayer</string>
-    <string name="change_server">Changer d\'adresse</string>
-    <string name="channel_received">Fichiers reçus</string>
-    <string name="saved">Enregistré dans Téléchargements/Tossy</string>
-    <string name="save_failed">Enregistrement impossible</string>
-    <string name="no_app_to_open">Aucune appli pour ouvrir ce fichier</string>
+    <string name="setup_go">Continue</string>
+    <string name="setup_checking">Checking…</string>
+    <string name="setup_note">Tossy works with your own server. The installation guide is in the project\'s GitHub repository.</string>
+    <string name="setup_bad">Can\'t reach a Tossy server at this address. Check it and your connection.</string>
+    <string name="offline_title">Can\'t reach your Tossy</string>
+    <string name="offline_text">Check your internet connection. If the server is restarting, try again in a moment.</string>
+    <string name="retry">Try again</string>
+    <string name="change_server">Change address</string>
+    <string name="channel_received">Received files</string>
+    <string name="saved">Saved to Downloads/Tossy</string>
+    <string name="save_failed">Couldn\'t save</string>
+    <string name="no_app_to_open">No app can open this file</string>
 </resources>

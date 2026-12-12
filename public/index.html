@@ -14,15 +14,26 @@
   <script>
     // Filet de sécurité : si l'appli ne démarre pas, on le dit au lieu d'afficher une page vide.
     (function () {
+      // Même règle que i18n.js : langue choisie dans les réglages, sinon celle du navigateur (fr ou en, sinon en).
+      var lang = 'en';
+      try { lang = localStorage.getItem('tossy:lang') || ''; } catch (e) { lang = ''; }
+      if (lang !== 'fr' && lang !== 'en') {
+        var ls = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+        lang = 'en';
+        for (var i = 0; i < ls.length; i++) { var c = String(ls[i] || '').slice(0, 2).toLowerCase(); if (c === 'fr' || c === 'en') { lang = c; break; } }
+      }
+      window.tossyLang = lang;
+      document.documentElement.lang = lang;
+      var en = lang === 'en';
       var errors = [];
       function msg(e) { return (e && (e.message || e.reason && (e.reason.message || e.reason))) || String(e); }
-      window.addEventListener('error', function (e) { errors.push(e.message || (e.target && e.target.src ? 'Chargement impossible : ' + e.target.src : 'erreur')); }, true);
+      window.addEventListener('error', function (e) { errors.push(e.message || (e.target && e.target.src ? (en ? 'Could not load: ' : 'Chargement impossible : ') + e.target.src : 'erreur')); }, true);
       window.addEventListener('unhandledrejection', function (e) { errors.push(msg(e)); });
       window.tossyFail = function (extra) {
         var box = document.getElementById('splashMsg');
         if (!box || window.tossyBooted) return;
         document.getElementById('splash').classList.add('failed');
-        box.textContent = (extra || 'Tossy n’arrive pas à démarrer.') + (errors.length ? ' (' + errors.slice(-2).join(' · ') + ')' : '');
+        box.textContent = (extra || (en ? 'Tossy could not start.' : 'Tossy n’arrive pas à démarrer.')) + (errors.length ? ' (' + errors.slice(-2).join(' · ') + ')' : '');
       };
       window.tossyRepair = function () {
         var jobs = [];
@@ -33,7 +44,7 @@
       setTimeout(function () { window.tossyFail(); }, 9000);
     })();
   </script>
-  <script nomodule>window.addEventListener('load', function () { window.tossyFail('Ton navigateur est trop ancien pour Tossy : mets-le à jour (Chrome, Firefox, Safari, Samsung Internet…).'); });</script>
+  <script nomodule>window.addEventListener('load', function () { window.tossyFail(window.tossyLang === 'en' ? 'Your browser is too old for Tossy: please update it (Chrome, Firefox, Safari, Samsung Internet…).' : 'Ton navigateur est trop ancien pour Tossy : mets-le à jour (Chrome, Firefox, Safari, Samsung Internet…).'); });</script>
   <script src="/vendor/qrcode.js" defer></script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -49,6 +60,12 @@
       <button class="btn soft" onclick="tossyRepair()">Réparer et recharger</button>
     </div>
   </div>
+  <script>
+    if (window.tossyLang === 'en') {
+      document.querySelector('.splash-load').textContent = 'Loading…';
+      document.querySelectorAll('.splash-acts .btn').forEach(function (b, i) { b.textContent = i ? 'Repair and reload' : 'Reload'; });
+    }
+  </script>
 
   <!-- ================= Connexion ================= -->
   <main id="authView" class="auth" hidden>
@@ -94,7 +111,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3M21 14v.01M14 21h7v-4"/></svg>
           Utiliser un code d'appareil
         </button>
-        <p class="muted small center">Sur un appareil déjà connecté, ouvre <b>Ajouter un appareil</b> et scanne le QR code — pas besoin de mot de passe.</p>
+        <p class="muted small center" data-i18n>Sur un appareil déjà connecté, ouvre <b>Ajouter un appareil</b> et scanne le QR code — pas besoin de mot de passe.</p>
       </section>
       <p class="muted small center foot">Pas de compte&nbsp;? Demande un lien d'invitation à la personne qui gère ce Tossy.</p>
     </div>
@@ -122,7 +139,7 @@
     <main class="app">
       <section class="intro">
         <p class="eyebrow">Mes appareils</p>
-        <h1>On lance ça <span class="grad-text">où&nbsp;?</span></h1>
+        <h1 data-i18n>On lance ça <span class="grad-text">où&nbsp;?</span></h1>
       </section>
 
       <section id="emptyState" class="card empty" hidden>
@@ -241,6 +258,13 @@
           <span class="ri-text"><span class="ri-title">Notifications</span><span class="ri-sub" id="notifState"></span></span>
           <button id="notifBtn" class="btn soft small" hidden>Activer</button>
         </div>
+      </div>
+      <p class="group-title">Langue</p>
+      <div class="group">
+        <label class="row-item">
+          <span class="ri-text"><span class="ri-title">Langue de l'interface</span><span class="ri-sub">Automatique : celle de ton navigateur.</span></span>
+          <select id="langSelect" class="ri-select"></select>
+        </label>
       </div>
       <div id="androidGroup" hidden>
         <p class="group-title">Appli Android</p>
