@@ -17,6 +17,7 @@
 - [Utilisation](#utilisation)
 - [Comment ça marche](#comment-ça-marche)
 - [Appli Android](#appli-android)
+- [Appli Windows](#appli-windows)
 - [Déployer sur Coolify](#déployer-sur-coolify)
 - [Autres déploiements](#autres-déploiements)
 - [Configuration](#configuration)
@@ -43,6 +44,7 @@ Faire passer un fichier de son téléphone à son PC, c'est souvent pénible : m
 | 📦 **Appareil éteint** | Le fichier attend sur le serveur (24 h par défaut) et arrive dès que Tossy est rouvert. |
 | 📱 **Menu Partager Android** | Tossy apparaît dans le menu Partager de toutes les applis une fois installé. |
 | 🖱️ **Sur PC** | Glisser-déposer, Ctrl+V, ou boutons « Fichiers » / « Texte ». |
+| 🪟 **Appli Windows** | Tossy reste dans la zone de notification, reçoit en arrière-plan dans le dossier de ton choix, et apparaît dans *clic droit → Envoyer vers*. |
 | 📋 **Textes et liens** | Copiés automatiquement dans le presse-papiers à l'arrivée. |
 | 🔐 **Comptes privés** | Pas d'inscription publique : le premier compte (admin) est créé avec un code affiché dans les logs du serveur ; l'admin crée ensuite les autres comptes ou envoie une invitation. Chaque compte ne voit que ses propres appareils. |
 | 👀 **Aperçu** | Images, musique, vidéos, PDF et textes reçus se regardent ou s'écoutent directement dans l'activité. |
@@ -111,7 +113,7 @@ L'activité est gardée sur l'appareil (fichiers compris, jusqu'à 512 Mo chacun
 
 Rangés en onglets :
 
-- **Général** : nom de l'appareil, enregistrement automatique, notifications, thème (clair par défaut, sombre ou celui de l'appareil), langue (et, dans l'appli Android, l'adresse du serveur).
+- **Général** : nom de l'appareil, enregistrement automatique, notifications, thème (clair par défaut, sombre ou celui de l'appareil), langue (et, dans les applis Android et Windows, l'adresse du serveur ; dans l'appli Windows, le dossier de réception et le lancement au démarrage).
 - **Appareils** : tous les appareils du compte. **Retirer** un appareil (téléphone perdu, PC qu'on ne veut plus) le déconnecte aussitôt du compte.
 - **Compte** : changer de mot de passe, se déconnecter.
 - **Admin** (administrateur) : comptes (création, invitation, nouveau mot de passe, suppression), durée de l'activité, Crafty.
@@ -179,6 +181,36 @@ cd android
 ```
 
 L'APK est créé dans `android/app/build/outputs/apk/release/app-release.apk` (environ 350 Ko). Il est signé avec la clé de débogage d'Android Studio : parfait pour l'installer toi-même, mais pas pour le Play Store.
+
+## Appli Windows
+
+Le dossier [`windows/`](windows) contient une petite appli Windows (C#, .NET Framework 4.8 et WebView2, déjà présents sur Windows 10 et 11). Comme l'appli Android, elle affiche l'interface de ton serveur Tossy et ajoute ce qu'un onglet ne sait pas faire :
+
+- **en arrière-plan** : Tossy vit dans la zone de notification (en bas à droite) et se lance à l'ouverture de la session. Même fenêtre fermée, il reçoit ;
+- **réception automatique** : les fichiers reçus arrivent directement dans un dossier (*Téléchargements\Tossy* par défaut), sans boîte de dialogue ; les textes et liens vont dans le presse-papiers ;
+- **petite fenêtre** : un clic sur l'icône ouvre Tossy au-dessus de la barre des tâches. On y glisse des fichiers sur l'appareil de destination, ou on clique *Envoyer un fichier*. La fenêtre reste au premier plan pour qu'on puisse y glisser des fichiers depuis l'Explorateur ; la croix ou Échap la cachent ;
+- **clic droit → Envoyer vers → Tossy** sur n'importe quel fichier de l'Explorateur ;
+- **notifications Windows** à l'arrivée d'un fichier ; un clic ouvre l'Explorateur sur le fichier ;
+- *Ouvrir* dans l'activité ouvre le fichier reçu avec l'appli de Windows qui convient.
+
+Le menu de l'icône (clic droit) permet d'ouvrir le dossier de réception, d'en changer, de choisir le lancement au démarrage, de changer de serveur et de quitter. Les mêmes réglages sont dans ⚙️ Réglages → *Général*.
+
+### Installer
+
+Lance `Tossy.exe` (un seul fichier, environ 1,6 Mo). Il s'installe tout seul dans ton profil, sans droits administrateur (`%LOCALAPPDATA%\Programs\Tossy`), ajoute un raccourci au menu Démarrer et l'entrée *Envoyer vers*, puis demande l'adresse de ton serveur. Relancer un `Tossy.exe` plus récent met à jour l'appli. Pour le retirer : *Paramètres → Applications → Tossy → Désinstaller* (les fichiers reçus sont gardés).
+
+L'exe n'est pas signé : au premier lancement, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » → *Informations complémentaires* → *Exécuter quand même*. Certains antivirus (Malwarebytes notamment) peuvent aussi bloquer par erreur un exe tout juste compilé ; il suffit alors de le restaurer depuis leur quarantaine.
+
+### Compiler l'appli soi-même
+
+Il faut le [SDK .NET](https://dotnet.microsoft.com/download) 8 ou plus récent (il sait compiler pour .NET Framework 4.8).
+
+```powershell
+cd windows
+dotnet build -c Release
+```
+
+L'exe est créé dans `windows/bin/Release/net48/Tossy.exe` ; les DLL de WebView2 y sont intégrées, il se suffit à lui-même. L'icône `windows/Tossy.ico` est générée par `npm run icons`.
 
 ## Déployer sur Coolify
 
@@ -298,6 +330,7 @@ assets/logo-source.webp   Logo d'origine
 scripts/make-icons.mjs    Générateur d'icônes
 Dockerfile                Image de production (utilisée par Coolify)
 android/                  Appli Android (Kotlin) : WebView de l'interface + partage, téléchargements, notifications
+windows/                  Appli Windows (C#) : zone de notification, réception dans un dossier, « Envoyer vers »
 ```
 
 ## Sécurité
@@ -314,10 +347,8 @@ android/                  Appli Android (Kotlin) : WebView de l'interface + part
 ## Limites et pistes
 
 - **iPhone** : Safari ne permet pas aux applis web d'apparaître dans le menu Partager. On peut envoyer depuis l'appli Tossy, mais pas depuis le menu Partager.
-- **Réception en direct** : Tossy doit être ouvert sur l'appareil qui reçoit (onglet ou appli). Sinon le fichier passe par le dépôt serveur et arrive à la prochaine ouverture.
+- **Réception en direct** : Tossy doit être ouvert sur l'appareil qui reçoit (onglet ou appli ; l'appli Windows, elle, tourne en arrière-plan). Sinon le fichier passe par le dépôt serveur et arrive à la prochaine ouverture.
   *Piste : notifications push pour prévenir même quand Tossy est fermé.*
 - **Fichiers relayés** : stockés en clair sur le serveur, puis supprimés après récupération (ou au bout de 24 h).
   *Piste : chiffrement de bout en bout du dépôt.*
-- **Windows** : pas encore d'entrée « Envoyer vers Tossy » dans le clic droit.
-  *Piste : petite appli native (Tauri) autour de la même interface.*
 - L'historique d'activité n'est pas conservé au rechargement de la page.

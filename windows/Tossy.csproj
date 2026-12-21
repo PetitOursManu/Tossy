@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Appli Windows de Tossy : icône dans la zone de notification, réception automatique dans un dossier,
+       petite fenêtre pour envoyer. .NET Framework 4.8 est présent sur tout Windows 10/11 : rien à installer.
+       Les DLL de WebView2 sont intégrées à l'exe : Tossy.exe se suffit à lui-même. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>Tossy</AssemblyName>
+    <RootNamespace>Tossy</RootNamespace>
+    <ApplicationIcon>Tossy.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <Version>0.1.0</Version>
+    <Product>Tossy</Product>
+    <AssemblyTitle>Tossy</AssemblyTitle>
+    <Description>Tossy</Description>
+    <Company>Tossy</Company>
+    <Copyright> </Copyright>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>none</SatelliteResourceLanguages>
+    <WebView2Version>1.0.4402.50</WebView2Version>
+    <WebView2Dir>$(NuGetPackageRoot)microsoft.web.webview2/$(WebView2Version)/</WebView2Dir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="$(WebView2Version)" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Web" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Tossy.ico" LogicalName="Tossy.ico" />
+  </ItemGroup>
+
+  <!-- Chargées depuis l'exe par Embedded.cs quand elles ne sont pas à côté de lui (désactivable : -p:EmbedDeps=false). -->
+  <ItemGroup Condition="'$(EmbedDeps)' != 'false'">
+    <EmbeddedResource Include="$(WebView2Dir)lib/net462/Microsoft.Web.WebView2.Core.dll" LogicalName="lib/Microsoft.Web.WebView2.Core.dll" Visible="false" />
+    <EmbeddedResource Include="$(WebView2Dir)lib/net462/Microsoft.Web.WebView2.WinForms.dll" LogicalName="lib/Microsoft.Web.WebView2.WinForms.dll" Visible="false" />
+    <EmbeddedResource Include="$(WebView2Dir)build/native/x64/WebView2Loader.dll" LogicalName="native/x64/WebView2Loader.dll" Visible="false" />
+    <EmbeddedResource Include="$(WebView2Dir)build/native/arm64/WebView2Loader.dll" LogicalName="native/arm64/WebView2Loader.dll" Visible="false" />
+    <EmbeddedResource Include="$(WebView2Dir)build/native/x86/WebView2Loader.dll" LogicalName="native/x86/WebView2Loader.dll" Visible="false" />
+  </ItemGroup>
+
+</Project>

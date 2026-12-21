@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
 
         web = findViewById(R.id.web)
         web.overScrollMode = View.OVER_SCROLL_NEVER // pas d'effet d'étirement en haut ou en bas
+        web.defaultFocusHighlightEnabled = false // pas de cadre de focus d'Android autour de la page
         setup = findViewById(R.id.setup)
         offline = findViewById(R.id.offline)
         serverInput = findViewById(R.id.serverInput)

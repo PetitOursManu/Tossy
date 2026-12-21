@@ -107,6 +107,23 @@ body {
   overflow-x: clip;
   overscroll-behavior: none;
 }
+/* Comme une appli, pas comme une page : pas de carré de couleur au toucher, pas de sélection de texte
+   ni de menu « Copier » sur un appui long dans l'interface (les champs et les textes reçus restent
+   sélectionnables), pas de cadre de focus après un clic (il reste pour la navigation au clavier). */
+html { -webkit-tap-highlight-color: transparent; scrollbar-width: thin; scrollbar-color: rgba(58, 6, 32, 0.3) transparent; }
+:root[data-theme="dark"] { scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable], .selectable, .viewer pre { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img, svg { -webkit-user-drag: none; }
+:focus:not(:focus-visible) { outline: none; }
+dialog:focus, dialog:focus-visible { outline: none; }
+/* Retour visuel au toucher pour tout ce qui se touche (remplace le carré de couleur). */
+.chip, .round-btn, .add-device, .pick-item, .tab, .link-btn, .dlg-close button, label.row-item, .pw-toggle {
+  -webkit-tap-highlight-color: transparent; transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+}
+.chip:active, .round-btn:active, .add-device:active, .pick-item:active, .dlg-close button:active { transform: scale(0.96); }
+.tab:active, .link-btn:active, .pw-toggle:active { opacity: 0.6; }
+label.row-item:active { background: var(--soft); }
 /* Aucun effet d'étirement ni de rebond quand on arrive en haut ou en bas d'une zone qui défile. */
 .devices, .dlg, .tabs, .viewer pre, .panel { overscroll-behavior: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -144,12 +161,12 @@ h1, h2, .brand span, .display { font-family: var(--display); }
   transition: transform 0.08s ease, background 0.15s ease, filter 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 }
-.btn:hover { background: var(--soft-hover); }
+@media (hover: hover) { .btn:hover { background: var(--soft-hover); } }
 .btn:active { transform: scale(0.97); }
 .btn:focus-visible, .chip:focus-visible, .round-btn:focus-visible, .link-btn:focus-visible, .add-device:focus-visible { outline: none; box-shadow: var(--focus); }
 .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .btn.primary { background: var(--orange); color: var(--orange-ink); }
-.btn.primary:hover { filter: brightness(1.06); }
+@media (hover: hover) { .btn.primary:hover { filter: brightness(1.06); } }
 .btn.soft { background: var(--soft); color: var(--soft-ink); }
 .btn.dark { background: var(--ink); color: var(--bg); }
 .btn.danger { background: transparent; color: var(--danger); box-shadow: inset 0 0 0 1.5px currentColor; }
@@ -319,7 +336,7 @@ h1, h2, .brand span, .display { font-family: var(--display); }
   border-radius: 24px; border: 2px dashed var(--floor-soft); background: transparent; color: var(--floor-ink);
   font-weight: 700; font-size: 14px; cursor: pointer; text-align: center; padding: 12px;
 }
-.add-device:hover { background: var(--floor-veil); }
+@media (hover: hover) { .add-device:hover { background: var(--floor-veil); } }
 .add-device svg { width: 24px; height: 24px; }
 .add-device small { display: none; font-weight: 500; color: var(--floor-soft); font-size: 14px; }
 
@@ -391,7 +408,7 @@ h1, h2, .brand span, .display { font-family: var(--display); }
 .tr-acts .btn svg { width: 16px; height: 16px; }
 .tr-acts .btn.dark { background: var(--soft); color: var(--ink); }
 .tr-acts .btn.crafty { background: var(--ink); color: var(--bg); }
-.tr-acts .btn.crafty:hover { filter: brightness(1.15); }
+@media (hover: hover) { .tr-acts .btn.crafty:hover { filter: brightness(1.15); } }
 .tr-acts .btn .crafty-logo { width: 20px; height: 20px; border-radius: 6px; object-fit: cover; flex: none; }
 .tr-acts .btn.crafty:not(.no-logo) svg, .tr-acts .btn.crafty.no-logo .crafty-logo { display: none; }
 /* écran étroit : le premier bouton garde son libellé, les autres ne montrent que leur icône (titre au survol) */
@@ -429,7 +446,7 @@ textarea { resize: vertical; min-height: 120px; margin-top: 12px; }
 .row.end { justify-content: flex-end; }
 .pick-list { display: grid; gap: 8px; margin-top: 12px; }
 .pick-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: 20px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; text-align: left; color: var(--ink); }
-.pick-item:hover { background: var(--soft); }
+@media (hover: hover) { .pick-item:hover { background: var(--soft); } }
 .pick-item .tile { width: 46px; height: 46px; border-radius: 14px; }
 .pick-item h3 { margin: 0; font: 800 16px var(--display); letter-spacing: -0.02em; }
 .copy-row { display: flex; gap: 8px; margin-top: 14px; }
@@ -484,6 +501,7 @@ label.row-item { cursor: pointer; }
 .ri-title { font-weight: 700; font-size: 15px; }
 .mini-tile + .ri-text .ri-title, .avatar + .ri-text .ri-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ri-sub { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.ri-sub.path { word-break: break-all; }
 .ri-input {
   width: 100%; border: 0; border-radius: 14px; padding: 12px 14px; font-size: 16px;
   background: var(--field); color: var(--ink); box-shadow: inset 0 0 0 1px var(--field-line);

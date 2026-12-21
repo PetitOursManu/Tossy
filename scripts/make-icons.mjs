@@ -1,7 +1,7 @@
 // Génère les icônes de l'appli à partir du logo source (assets/logo-source.webp).
 // Usage : npm run icons   (sharp est une dépendance de développement)
 import sharp from 'sharp';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const SRC = fileURLToPath(new URL('../assets/logo-source.webp', import.meta.url));
@@ -110,3 +110,36 @@ for (const [name, k] of Object.entries(DENSITIES)) {
 await mkdir(RES + 'drawable-nodpi/', { recursive: true });
 await raw().resize(288, 288).png().toFile(RES + 'drawable-nodpi/logo.png');
 console.log('Icônes Android générées dans', RES);
+
+// Appli Windows : fichier .ico au format habituel : petites tailles en BMP 32 bits, 256 px en PNG.
+// (Un .ico tout en PNG est inhabituel et fait réagir certains antivirus.)
+const ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 256];
+async function icoEntry(size) {
+  if (size >= 256) return raw().resize(size, size).png().toBuffer();
+  const { data } = await raw().resize(size, size).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const maskRow = Math.ceil(size / 32) * 4;
+  const bmp = Buffer.alloc(40 + size * size * 4 + maskRow * size);
+  bmp.writeUInt32LE(40, 0); bmp.writeInt32LE(size, 4); bmp.writeInt32LE(size * 2, 8);
+  bmp.writeUInt16LE(1, 12); bmp.writeUInt16LE(32, 14);
+  bmp.writeUInt32LE(size * size * 4 + maskRow * size, 20);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const src = ((size - 1 - y) * size + x) * 4, dst = 40 + (y * size + x) * 4; // lignes de bas en haut, BGRA
+    bmp[dst] = data[src + 2]; bmp[dst + 1] = data[src + 1]; bmp[dst + 2] = data[src]; bmp[dst + 3] = data[src + 3];
+  }
+  return bmp; // masque ET laissé à zéro : la transparence vient du canal alpha
+}
+const entries = await Promise.all(ICO_SIZES.map(icoEntry));
+const header = Buffer.alloc(6 + 16 * entries.length);
+header.writeUInt16LE(0, 0); header.writeUInt16LE(1, 2); header.writeUInt16LE(entries.length, 4);
+let offset = header.length;
+entries.forEach((img, i) => {
+  const e = 6 + 16 * i, s = ICO_SIZES[i];
+  header.writeUInt8(s >= 256 ? 0 : s, e); header.writeUInt8(s >= 256 ? 0 : s, e + 1);
+  header.writeUInt16LE(1, e + 4); header.writeUInt16LE(32, e + 6);
+  header.writeUInt32LE(img.length, e + 8); header.writeUInt32LE(offset, e + 12);
+  offset += img.length;
+});
+const WIN = fileURLToPath(new URL('../windows/', import.meta.url));
+await mkdir(WIN, { recursive: true });
+await writeFile(WIN + 'Tossy.ico', Buffer.concat([header, ...entries]));
+console.log('Icône Windows générée dans', WIN);

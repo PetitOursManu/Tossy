@@ -273,9 +273,14 @@
       <p class="group-title">Réception</p>
       <div class="group">
         <label class="row-item">
-          <span class="ri-text"><span class="ri-title">Enregistrer automatiquement</span><span class="ri-sub">Les fichiers reçus sont téléchargés dès leur arrivée.</span></span>
+          <span class="ri-text"><span class="ri-title">Enregistrer automatiquement</span><span class="ri-sub" id="autoSaveSub">Les fichiers reçus sont téléchargés dès leur arrivée.</span></span>
           <input type="checkbox" class="switch" id="autoSaveInput">
         </label>
+        <div class="row-item" id="folderRow" hidden>
+          <span class="ri-text"><span class="ri-title">Dossier de réception</span><span class="ri-sub path" id="folderName"></span></span>
+          <button id="openFolderBtn" class="btn soft small">Ouvrir</button>
+          <button id="pickFolderBtn" class="btn soft small">Changer</button>
+        </div>
         <div class="row-item">
           <span class="ri-text"><span class="ri-title">Notifications</span><span class="ri-sub" id="notifState"></span></span>
           <button id="notifBtn" class="btn soft small" hidden>Activer</button>
@@ -302,6 +307,19 @@
           <div class="row-item">
             <span class="ri-text"><span class="ri-title">Serveur</span><span class="ri-sub" id="serverName"></span></span>
             <button id="changeServerBtn" class="btn soft small">Changer</button>
+          </div>
+        </div>
+      </div>
+      <div id="desktopGroup" hidden>
+        <p class="group-title">Appli Windows</p>
+        <div class="group">
+          <label class="row-item">
+            <span class="ri-text"><span class="ri-title">Lancer au démarrage de Windows</span><span class="ri-sub">Tossy reçoit en arrière-plan, même fenêtre fermée.</span></span>
+            <input type="checkbox" class="switch" id="autostartInput">
+          </label>
+          <div class="row-item">
+            <span class="ri-text"><span class="ri-title">Serveur</span><span class="ri-sub" id="desktopServerName"></span></span>
+            <button id="desktopServerBtn" class="btn soft small">Changer</button>
           </div>
         </div>
       </div>

@@ -1,0 +1,2 @@
+- Régénère les icônes avec `npm run icons` après avoir modifié `assets/logo-source.webp`.
+- Garde `android/gradlew` en fins de ligne LF et les fichiers `*.bat` en CRLF.

@@ -100,15 +100,19 @@ const KIND_LABEL = { phone: t('Téléphone'), tablet: t('Tablette'), desktop: t(
 // ================================================================ identité de l'appareil
 // Dans l'appli Android, la page dispose d'un pont vers Android (enregistrement, partages, notifications).
 const android = window.TossyAndroid || null;
+// Dans l'appli Windows (zone de notification), un pont équivalent : dossier de réception, presse-papiers, notifications.
+const desktop = window.TossyDesktop || null;
 const ua = navigator.userAgent;
 function guessKind() {
   if (android) return android.deviceKind();
+  if (desktop) return 'desktop';
   if (/iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) return 'tablet';
   if (/Android|iPhone|iPod|Mobile/i.test(ua)) return 'phone';
   return 'desktop';
 }
 function guessName() {
   if (android) return android.deviceName();
+  if (desktop) return desktop.deviceName();
   const os = /Android/i.test(ua) ? 'Android' : /iPhone/i.test(ua) ? 'iPhone' : /iPad/i.test(ua) ? 'iPad'
     : /Windows/i.test(ua) ? t('PC Windows') : /Mac OS X/i.test(ua) ? 'Mac' : /CrOS/i.test(ua) ? 'Chromebook' : /Linux/i.test(ua) ? t('PC Linux') : t('Appareil');
   const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
@@ -602,8 +606,8 @@ async function androidSave(t, open = false) {
 }
 
 async function copyText(text, silent) {
-  if (android) {
-    android.copy(text);
+  if (android || desktop) {
+    (android || desktop).copy(text);
     toast(t(silent ? 'Texte reçu et copié dans le presse-papiers ✓' : 'Copié ✓'));
     return;
   }
@@ -669,9 +673,10 @@ async function sendAnything(files, text, dev) {
 async function loadShare() {
   let files = [];
   let text = '';
-  if (android) {
-    // Partage reçu par l'appli : liste via le pont, contenu servi par l'appli à /__tossy_share/<id>.
-    const s = JSON.parse(android.takeShare() || 'null');
+  if (android || desktop) {
+    // Partage reçu par l'appli (menu Partager d'Android, « Envoyer vers » de Windows) : liste via le pont,
+    // contenu servi par l'appli à /__tossy_share/<id>.
+    const s = JSON.parse((android || desktop).takeShare() || 'null');
     if (!s) return;
     try {
       files = await Promise.all(s.files.map(async (f) => {
@@ -697,6 +702,7 @@ async function loadShare() {
 }
 
 window.tossyAndroidShare = () => { if (me) loadShare(); };
+window.tossyDesktopShare = window.tossyAndroidShare;
 
 async function flushShare() {
   const s = pendingShare;
@@ -782,6 +788,8 @@ function render() {
   const mobile = store.kind !== 'desktop';
   $('#hint').innerHTML = android
     ? t('Depuis n\'importe quelle appli, fais <b>Partager → Tossy</b>.')
+    : desktop
+    ? t('Glisse des fichiers ici, colle avec <kbd>Ctrl+V</kbd>, ou fais un clic droit sur un fichier → <b>Envoyer vers → Tossy</b>.')
     : mobile
     ? t('Depuis n\'importe quelle appli, fais <b>Partager → Tossy</b> (installe l\'appli d\'abord).')
     : t('Glisse des fichiers ici, colle avec <kbd>Ctrl+V</kbd>, ou fais <b>Partager → Tossy</b> sur Android.');
@@ -863,7 +871,7 @@ function rowHtml(t) {
     }
     if (t.blob) {
       if (pv && pv !== 'audio' && !(pv === 'pdf' && android)) acts.push(b('view', 'eye', 'Aperçu'));
-      if (t.dir === 'in') acts.push(android ? b('open', 'open', 'Ouvrir') : `<a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener" title="${open}" aria-label="${open}">${ICONS.open}<span>${open}</span></a>`);
+      if (t.dir === 'in') acts.push(android || desktop ? b('open', 'open', 'Ouvrir') : `<a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener" title="${open}" aria-label="${open}">${ICONS.open}<span>${open}</span></a>`);
       acts.push(b('reshare', 'send', t.dir === 'in' ? 'Repartager' : 'Renvoyer'));
       if (craftyFor(t)) acts.push(`<button class="btn crafty" data-act="crafty" data-id="${t.id}" title="${tr('Ouvrir dans Crafty')}" aria-label="${tr('Ouvrir dans Crafty')}"><img class="crafty-logo" src="${esc(settings.craftyUrl)}/brand/crafty-64.png" alt="">${ICONS.crafty}<span>${tr('Ouvrir dans Crafty')}</span></button>`);
       if (!android && canShareFile(t)) acts.push(b('share', 'share', 'Partager'));
@@ -876,7 +884,7 @@ function rowHtml(t) {
     <div class="tr-row">
       ${icon}
       <div class="tr-text">
-        <p class="tr-title">${esc(isText ? t.text.replace(/^https?:\/\//, '') : t.name)}</p>
+        <p class="tr-title${isText ? ' selectable' : ''}">${esc(isText ? t.text.replace(/^https?:\/\//, '') : t.name)}</p>
         <p class="tr-meta">${meta}</p>
       </div>
       ${statusHtml(t, pct)}
@@ -914,7 +922,7 @@ $('#transfers').addEventListener('click', async (e) => {
     case 'copy': copyText(t.text || ''); break;
     case 'resend': { const dev = await chooseTarget(describe(null, t.text)); if (dev) sendTextTo(dev, t.text); break; }
     case 'reshare': { const f = fileOf(t); const dev = await chooseTarget(describe([f])); if (dev) sendFilesTo(dev, [f]); break; }
-    case 'open': androidSave(t, true); break;
+    case 'open': if (android) androidSave(t, true); else desktop?.open(t.url); break;
     case 'view': openViewer(t); break;
     case 'crafty': openInCrafty(t); break;
     case 'share':
@@ -1077,6 +1085,9 @@ $('#settingsDlg .tabs').addEventListener('click', (e) => {
 function openSettings(tab) {
   $('#androidGroup').hidden = !android;
   if (android) $('#serverName').textContent = android.server().replace(/^https:\/\//, '');
+  $('#desktopGroup').hidden = $('#folderRow').hidden = !desktop;
+  if (desktop) $('#autoSaveSub').textContent = t('Les fichiers reçus vont dans le dossier ci-dessous dès leur arrivée.');
+  renderDesktop();
   $('#nameInput').value = store.name;
   $('#autoSaveInput').checked = store.autoSave;
   $('#langSelect').value = langPref();
@@ -1100,10 +1111,10 @@ function renderAccount() {
 
 function renderNotif() {
   const supported = 'Notification' in window;
-  const perm = android ? android.notifState() : supported ? Notification.permission : 'unsupported';
+  const perm = android ? android.notifState() : desktop ? 'granted' : supported ? Notification.permission : 'unsupported';
   $('#notifBtn').hidden = perm !== 'default';
   $('#notifState').textContent = {
-    granted: t('Activées : tu es prévenu quand quelque chose arrive.'),
+    granted: t(desktop ? 'Affichées par Windows quand Tossy est caché.' : 'Activées : tu es prévenu quand quelque chose arrive.'),
     denied: t(android ? 'Bloquées dans les réglages d\'Android (Applis → Tossy).' : 'Bloquées dans les réglages du navigateur.'),
     default: t('Être prévenu quand quelque chose arrive.'),
     unsupported: t('Non disponibles sur ce navigateur.'),
@@ -1138,6 +1149,24 @@ $('#themeSelect').addEventListener('change', () => {
 });
 applyTheme();
 $('#changeServerBtn').addEventListener('click', () => android?.changeServer());
+
+// Appli Windows : dossier de réception, lancement au démarrage, serveur.
+function renderDesktop() {
+  if (!desktop) return;
+  $('#folderName').textContent = desktop.folder();
+  $('#autostartInput').checked = desktop.autostart();
+  $('#desktopServerName').textContent = desktop.server().replace(/^https:\/\//, '');
+}
+window.tossyDesktopState = renderDesktop;
+// « Ouvrir » un fichier pas encore enregistré : l'appli demande de l'enregistrer d'abord, puis l'ouvre.
+window.tossyDesktopOpenMissing = (url) => {
+  const t = transfers.find((x) => x.url && new URL(x.url, location.href).href === url);
+  if (t) download(t);
+};
+$('#openFolderBtn').addEventListener('click', () => desktop?.openFolder());
+$('#pickFolderBtn').addEventListener('click', () => desktop?.pickFolder());
+$('#autostartInput').addEventListener('change', () => desktop?.setAutostart($('#autostartInput').checked));
+$('#desktopServerBtn').addEventListener('click', () => desktop?.changeServer());
 $('#notifBtn').addEventListener('click', async () => { await askNotifications(); renderNotif(); });
 
 function renderMembers() {
@@ -1293,6 +1322,7 @@ $('#inviteCopy').addEventListener('click', () => copyText($('#inviteUrl').value)
 // ================================================================ notifications, bannière, toasts
 window.tossyAndroidNotif = () => renderNotif();
 async function askNotifications() {
+  if (desktop) return;
   if (android) {
     if (android.notifState() === 'default') android.requestNotifications();
     return;
@@ -1301,7 +1331,7 @@ async function askNotifications() {
   try { await Notification.requestPermission(); } catch { /* refusé */ }
 }
 async function notify(title, body) {
-  if (android) { android.notify(title, body); return; }
+  if (android || desktop) { (android || desktop).notify(title, body); return; }
   if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
