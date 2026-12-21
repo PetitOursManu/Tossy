@@ -1155,7 +1155,11 @@ $('#changeServerBtn').addEventListener('click', () => android?.changeServer());
 // Appli Windows : dossier de réception, lancement au démarrage, serveur.
 function renderDesktop() {
   if (!desktop) return;
-  $('#folderName').textContent = desktop.folder();
+  // Le chemin passe à la ligne après un « \ » plutôt qu'au milieu d'un nom de dossier.
+  const folder = desktop.folder(), name = $('#folderName');
+  name.replaceChildren();
+  name.title = folder;
+  folder.split(/(?<=[\\/])/).forEach((part, i) => { if (i) name.append(document.createElement('wbr')); name.append(part); });
   $('#autostartInput').checked = desktop.autostart();
   $('#desktopServerName').textContent = desktop.server().replace(/^https:\/\//, '');
 }
