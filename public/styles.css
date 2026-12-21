@@ -112,6 +112,8 @@ body {
    sélectionnables), pas de cadre de focus après un clic (il reste pour la navigation au clavier). */
 html { -webkit-tap-highlight-color: transparent; scrollbar-width: thin; scrollbar-color: rgba(58, 6, 32, 0.3) transparent; }
 :root[data-theme="dark"] { scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }
+/* appli Windows : on défile à la molette ou au pavé tactile, sans barres comme dans une appli */
+:root.in-desktop, :root.in-desktop * { scrollbar-width: none; }
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable], .selectable, .viewer pre { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 img, svg { -webkit-user-drag: none; }
@@ -429,7 +431,7 @@ h1, h2, .brand span, .display { font-family: var(--display); }
 
 /* ------------------------------------------------ fenêtres */
 .dlg {
-  width: min(480px, calc(100vw - 24px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+  width: min(480px, calc(100% - 24px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
   border: 0; border-radius: 30px; padding: 26px 24px 24px;
   background: var(--bg); color: var(--ink);
   box-shadow: 0 30px 60px -30px rgba(58, 6, 32, 0.6);
@@ -453,7 +455,7 @@ textarea { resize: vertical; min-height: 120px; margin-top: 12px; }
 .copy-row input { font-size: 13px; }
 
 /* aperçu */
-.view-dlg { width: min(920px, calc(100vw - 24px)); }
+.view-dlg { width: min(920px, calc(100% - 24px)); }
 .view-dlg h2 { font-size: 22px; letter-spacing: -0.02em; }
 .viewer { margin-top: 12px; display: grid; place-items: center; border-radius: 18px; overflow: hidden; background: var(--soft); }
 .viewer img, .viewer video { display: block; max-width: 100%; max-height: calc(100vh - 170px); }
@@ -463,12 +465,12 @@ textarea { resize: vertical; min-height: 120px; margin-top: 12px; }
 #viewTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ------------------------------------------------ réglages */
-#settingsDlg { width: min(620px, calc(100vw - 24px)); margin: max(16px, 7vh) auto auto; overflow: hidden;
+#settingsDlg { width: min(620px, calc(100% - 24px)); margin: max(16px, 7vh) auto auto; overflow: hidden;
   max-height: calc(100vh - max(16px, 7vh) - 16px); max-height: calc(100dvh - max(16px, 7vh) - 16px); }
 #settingsDlg[open] { display: flex; flex-direction: column; }
 #settingsDlg .panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 -24px; padding: 8px 24px 4px; }
 @media (max-width: 560px) {
-  #settingsDlg { width: calc(100vw - 16px); margin: auto; padding: 22px 16px 14px; border-radius: 26px;
+  #settingsDlg { width: calc(100% - 16px); margin: auto; padding: 22px 16px 14px; border-radius: 26px;
     max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
   #settingsDlg h2 { font-size: 30px; margin-bottom: 14px; }
   #settingsDlg .dlg-close { top: 16px; right: 14px; }
@@ -478,6 +480,12 @@ textarea { resize: vertical; min-height: 120px; margin-top: 12px; }
   .row-item > .ri-select { flex: 1 1 100%; max-width: none; }
 }
 #settingsDlg h2 { margin-bottom: 16px; font-size: 36px; }
+/* appli Windows : la fenêtre est petite, les réglages la remplissent comme une page de l'appli */
+:root.in-desktop #settingsDlg { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0;
+  border-radius: 0; box-shadow: none; padding: 22px 18px 14px; }
+:root.in-desktop #settingsDlg h2 { font-size: 30px; margin-bottom: 14px; }
+:root.in-desktop #settingsDlg .dlg-close { top: 16px; right: 16px; }
+:root.in-desktop #settingsDlg .panel { margin: 0 -18px; padding: 4px 18px 4px; }
 .tabs {
   display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--soft);
   overflow-x: auto; scrollbar-width: none;

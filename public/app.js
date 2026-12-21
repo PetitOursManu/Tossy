@@ -102,6 +102,8 @@ const KIND_LABEL = { phone: t('Téléphone'), tablet: t('Tablette'), desktop: t(
 const android = window.TossyAndroid || null;
 // Dans l'appli Windows (zone de notification), un pont équivalent : dossier de réception, presse-papiers, notifications.
 const desktop = window.TossyDesktop || null;
+// Les styles propres à l'appli Windows (pas de barres de défilement, réglages en plein cadre) s'appuient sur cette classe.
+if (desktop) document.documentElement.classList.add('in-desktop');
 const ua = navigator.userAgent;
 function guessKind() {
   if (android) return android.deviceKind();
