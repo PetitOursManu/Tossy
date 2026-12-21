@@ -195,9 +195,13 @@ Le dossier [`windows/`](windows) contient une petite appli Windows (C#, .NET Fra
 
 Le menu de l'icône (clic droit) permet d'ouvrir le dossier de réception, d'en changer, de choisir le lancement au démarrage, de changer de serveur et de quitter. Les mêmes réglages sont dans ⚙️ Réglages → *Général*.
 
+### Télécharger l'exe
+
+L'exe prêt à lancer est dans les [versions publiées](../../releases?q=windows), celles nommées *Tossy pour Windows*, rubrique *Assets*. Il faut Windows 10 ou plus récent.
+
 ### Installer
 
-Lance `Tossy.exe` (un seul fichier, environ 1,6 Mo). Il s'installe tout seul dans ton profil, sans droits administrateur (`%LOCALAPPDATA%\Programs\Tossy`), ajoute un raccourci au menu Démarrer et l'entrée *Envoyer vers*, puis demande l'adresse de ton serveur. Relancer un `Tossy.exe` plus récent met à jour l'appli. Pour le retirer : *Paramètres → Applications → Tossy → Désinstaller* (les fichiers reçus sont gardés).
+Lance `Tossy-X.Y.Z.exe` (un seul fichier, environ 1,6 Mo). Il s'installe tout seul dans ton profil, sans droits administrateur (`%LOCALAPPDATA%\Programs\Tossy`), ajoute un raccourci au menu Démarrer et l'entrée *Envoyer vers*, puis demande l'adresse de ton serveur. Relancer un `Tossy.exe` plus récent met à jour l'appli. Pour le retirer : *Paramètres → Applications → Tossy → Désinstaller* (les fichiers reçus sont gardés).
 
 L'exe n'est pas signé : au premier lancement, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » → *Informations complémentaires* → *Exécuter quand même*. Certains antivirus (Malwarebytes notamment) peuvent aussi bloquer par erreur un exe tout juste compilé ; il suffit alors de le restaurer depuis leur quarantaine.
 
@@ -211,6 +215,17 @@ dotnet build -c Release
 ```
 
 L'exe est créé dans `windows/bin/Release/net48/Tossy.exe` ; les DLL de WebView2 y sont intégrées, il se suffit à lui-même. L'icône `windows/Tossy.ico` est générée par `npm run icons`.
+
+### Publier une nouvelle version
+
+GitHub compile l'exe tout seul ([`.github/workflows/windows-release.yml`](.github/workflows/windows-release.yml)) : il suffit de pousser un tag `windows-vX.Y.Z`.
+
+```powershell
+git tag windows-v0.2.0
+git push origin windows-v0.2.0
+```
+
+Quelques minutes plus tard, la version *Tossy pour Windows 0.2.0* apparaît dans les Releases avec `Tossy-0.2.0.exe` et son empreinte SHA-256. Le numéro de l'appli vient du tag. Si tu as créé la Release à la main avant de pousser le tag, ses notes sont gardées et seul l'exe y est ajouté. Depuis l'onglet *Actions*, *Run workflow* compile sans rien publier : l'exe est alors dans les artefacts du run.
 
 ## Déployer sur Coolify
 

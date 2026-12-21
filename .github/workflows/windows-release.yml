@@ -1,0 +1,88 @@
+# Compile l'appli Windows et la joint à une Release GitHub.
+# Se lance quand on pousse un tag windows-vX.Y.Z (ex. : git tag windows-v0.1.0 && git push origin windows-v0.1.0),
+# ou à la main depuis l'onglet Actions (compilation seule, l'exe est alors dans les artefacts du run).
+name: Appli Windows
+
+on:
+  push:
+    tags: ['windows-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $v = $env:GITHUB_REF_NAME -replace '^windows-v', ''
+          } else {
+            $v = ([xml](Get-Content windows/Tossy.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Version invalide : '$v' (attendu : windows-vX.Y.Z)" }
+          "value=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Compilation
+        shell: pwsh
+        run: dotnet build windows/Tossy.csproj -c Release -p:Version=${{ steps.version.outputs.value }} -p:ContinuousIntegrationBuild=true
+
+      - name: Préparation de l'exe
+        id: exe
+        shell: pwsh
+        run: |
+          $v = '${{ steps.version.outputs.value }}'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $file = "dist/Tossy-$v.exe"
+          Copy-Item windows/bin/Release/net48/Tossy.exe $file
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          "file=$file" >> $env:GITHUB_OUTPUT
+          "sha=$hash" >> $env:GITHUB_OUTPUT
+          Write-Host "$file  SHA-256 $hash"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tossy-${{ steps.version.outputs.value }}
+          path: ${{ steps.exe.outputs.file }}
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.version.outputs.value }}'
+          $file = '${{ steps.exe.outputs.file }}'
+          $sha = '${{ steps.exe.outputs.sha }}'
+          $tag = $env:GITHUB_REF_NAME
+          # Release déjà créée à la main (avec ses notes) : on remplace seulement l'exe.
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $file --clobber
+            exit $LASTEXITCODE
+          }
+          $notes = @"
+          ## Tossy pour Windows $v
+
+          Tossy reste dans la zone de notification, près de l'horloge, et range automatiquement les fichiers reçus dans un dossier (``Téléchargements\Tossy`` par défaut). Un clic sur l'icône ouvre une petite fenêtre pour envoyer des fichiers ou les glisser sur un appareil. Clic droit sur un fichier → *Envoyer vers* → *Tossy* pour l'envoyer directement.
+
+          **Installation** : télécharge ``Tossy-$v.exe`` ci-dessous et lance-le. Il s'installe dans ton profil (sans droits administrateur), ajoute Tossy au menu Démarrer et se lance avec Windows. Il remplace une version précédente sans perdre la connexion. Windows 10 ou plus récent.
+
+          L'exe n'est pas signé : si Windows affiche « Windows a protégé votre ordinateur », clique sur *Informations complémentaires* puis *Exécuter quand même*.
+
+          **Désinstallation** : Paramètres → Applications → Tossy. Les fichiers reçus sont gardés.
+
+          SHA-256 : ``$sha``
+          "@
+          Set-Content notes.md $notes -Encoding utf8
+          gh release create $tag $file --title "Tossy pour Windows $v" --notes-file notes.md --latest=false
